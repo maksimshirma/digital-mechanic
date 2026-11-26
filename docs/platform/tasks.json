@@ -107,7 +107,7 @@
         "Smoke-тест vitest + Testing Library: текст из словаря и статус при замоканном fetch",
         "npm test и npm run lint проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T5",
         "T1"

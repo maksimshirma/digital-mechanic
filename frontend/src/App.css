@@ -1,0 +1,39 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.shell__title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.shell__health {
+  margin: 0;
+}
+
+.shell__health--ok {
+  color: #1d7a3a;
+}
+
+.shell__health--unavailable {
+  color: #b3261e;
+}
+
+.shell__retry {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+}
