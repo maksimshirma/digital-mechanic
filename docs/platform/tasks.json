@@ -1,0 +1,207 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Каркас бэкенда и /api/health",
+      "slice": "001-backend-skeleton.md",
+      "goal": "Python-проект backend/ на uv с приложением FastAPI, маршрутом GET /api/health, pytest и ruff.",
+      "criteria": [
+        "backend/pyproject.toml и backend/uv.lock на Python 3.12; код в backend/app/, точка входа app/main.py (app), тесты в backend/tests/",
+        "uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 в backend/ поднимает приложение",
+        "Маршруты под префиксом /api; GET /api/health отвечает 200 {\"status\":\"ok\"}",
+        "uv run pytest проходит со smoke-тестом /api/health",
+        "uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T2",
+      "title": "Логирование и лог запросов",
+      "slice": "001-backend-skeleton.md",
+      "goal": "Логи бэкенда в stdout в формате json или text и middleware со строкой на каждый HTTP-запрос и X-Request-ID.",
+      "criteria": [
+        "Уровень из LOG_LEVEL (по умолчанию INFO), формат из LOG_FORMAT (по умолчанию json); переменные читаются из окружения в одном модуле настройки логов",
+        "JSON-строка содержит поля ts, level, logger, msg, request_id; логи uvicorn в том же формате",
+        "На каждый запрос строка с методом, путём, статусом, длительностью (мс) и request_id",
+        "request_id берётся из заголовка X-Request-ID или генерируется и возвращается в ответе в X-Request-ID",
+        "Запросы к /api/health логируются на уровне DEBUG",
+        "LOG_FORMAT=text переключает логи в читаемый вид",
+        "Тела запросов, значения .env и секреты не попадают в лог; файлов логов нет",
+        "Тесты pytest проверяют строку лога запроса и X-Request-ID",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T1"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Проверка .env через Settings",
+      "slice": "002-config-loading.md",
+      "goal": "Бэкенд при старте проверяет .env через Pydantic Settings и останавливается с понятными ошибками.",
+      "criteria": [
+        ".env читается из корня репозитория; относительные пути VEHICLES_PATH, MANUALS_SOURCE_DIR, MOCK_DIR, DATABASE_URL считаются от корня",
+        "Проверяются MOCK_DIR, MOCK_ML_URL, MOCK_TOIR_URL, VEHICLES_PATH, MANUALS_SOURCE_DIR, OPENROUTER_API_KEY, LLM_MODEL, DATABASE_URL, ACCESS_CODE, CHIEF_ACCESS_CODE, SUBSCRIPTION_LIMIT_USD, DEMO_MODE, LOG_LEVEL, LOG_FORMAT",
+        "URL проверяются как URL; SUBSCRIPTION_LIMIT_USD > 0; DEMO_MODE — bool; LOG_FORMAT — json или text; VEHICLES_PATH — существующий файл; MANUALS_SOURCE_DIR и MOCK_DIR — существующие папки",
+        "Пустой OPENROUTER_API_KEY не мешает старту",
+        "Все ошибки выводятся сразу строками `.env: <ПЕРЕМЕННАЯ> — <причина>`, код выхода 1, без traceback",
+        "Чтение LOG_LEVEL и LOG_FORMAT перенесено в Settings",
+        ".env.example содержит все переменные с комментариями, включая MOCK_DIR, DEMO_MODE=true, LOG_LEVEL, LOG_FORMAT; после cp .env.example .env бэкенд стартует",
+        "Тест pytest: отсутствующая обязательная переменная останавливает старт с сообщением о ней",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T2"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Загрузчик YAML и реестр схем",
+      "slice": "002-config-loading.md",
+      "goal": "Бэкенд при старте загружает зарегистрированные YAML из config/ и проверяет их Pydantic-схемами.",
+      "criteria": [
+        "Реестр app/config/registry.py: «имя файла → Pydantic-модель», новый файл добавляется одной строкой",
+        "Схемы строгие (extra=\"forbid\"); отсутствующий зарегистрированный файл — ошибка",
+        "Ошибки YAML выводятся строками `config/<файл>: <путь.к.полю> — <причина>` вместе с ошибками .env, код выхода 1, без traceback",
+        "config/external-services.yaml: блоки ml и toir с timeout_s (> 0), retries (≥ 0), retry_delay_s (≥ 0); значения ML 10/2/1, ТОиР 5/2/1",
+        "Конфигурация читается один раз при старте",
+        "Тест pytest: неверный YAML останавливает старт с сообщением «файл и поле»",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T3"
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Каркас фронта",
+      "slice": "003-frontend-shell.md",
+      "goal": "Проект frontend/ на Vite + React + TypeScript со скриптами, линтером, тестами и прокси на бэкенд.",
+      "criteria": [
+        "Node 22 LTS, npm, package-lock.json",
+        "Скрипты npm run dev, npm run build, npm test (vitest), npm run lint (eslint)",
+        "Прокси Vite: /api → BACKEND_URL, по умолчанию http://127.0.0.1:8000, без переписывания пути",
+        "Dev-сервер слушает 0.0.0.0:5173",
+        "npm run build проходит",
+        "npm test и npm run lint проходят"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T6",
+      "title": "Словари и оболочка со статусом",
+      "slice": "003-frontend-shell.md",
+      "goal": "Адаптивная оболочка с названием из словаря react-i18next и статусом бэкенда.",
+      "criteria": [
+        "Строки в frontend/src/locales/ru.json через react-i18next, язык по умолчанию ru, ключи вложенные (shell.title, shell.health.ok)",
+        "Отсутствующий ключ показывается как есть, в dev — предупреждение в консоли",
+        "Один запрос GET /api/health при загрузке с таймаутом 5 с; состояния «проверяется», «работает», «недоступен» и кнопка «повторить»",
+        "npm run dev при запущенном бэкенде показывает название из ru.json и статус «работает»",
+        "Правка строки в ru.json меняет текст на странице без правки компонентов",
+        "Вёрстка не ломается на ширине 360 px",
+        "Smoke-тест vitest + Testing Library: текст из словаря и статус при замоканном fetch",
+        "npm test и npm run lint проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T5",
+        "T1"
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "Иконки",
+      "slice": "004-pwa.md",
+      "goal": "Иконки PWA генерируются из одного SVG командой npm run icons.",
+      "criteria": [
+        "frontend/public/logo.svg — заглушка «ЦМ» на цветном фоне",
+        "npm run icons через @vite-pwa/assets-generator с пресетом minimal-2023 выдаёт favicon, 64, 192, 512, maskable 512, apple-touch 180",
+        "Сгенерированные PNG закоммичены",
+        "Замена logo.svg и npm run icons меняют иконки без правки кода",
+        "npm test и npm run lint проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T5"
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "Манифест и service worker",
+      "slice": "004-pwa.md",
+      "goal": "Фронт становится устанавливаемой PWA через vite-plugin-pwa с кэшем только оболочки.",
+      "criteria": [
+        "Манифест: name «Цифровой механик», short_name «ЦМ», display standalone, orientation portrait, theme_color #1f3a5f, background_color #ffffff, иконки из T7",
+        "Service worker: registerType autoUpdate, precache собранной оболочки; в npm run dev выключен",
+        "/api исключён из кэша и navigate fallback",
+        "npm run build выдаёт манифест и service worker; в Chrome DevTools → Application → Manifest нет ошибок установки",
+        "После новой сборки приложение обновляется при следующем открытии без ручной очистки кэша",
+        "npm run build проходит",
+        "npm test и npm run lint проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T6",
+        "T7"
+      ]
+    },
+    {
+      "id": "T9",
+      "title": "Образы",
+      "slice": "005-docker-compose.md",
+      "goal": "Docker-образы мока, бэкенда и фронта и конфиг nginx.",
+      "criteria": [
+        "docker/mock.Dockerfile: python:3.12-slim, pip install -r requirements.txt из MOCK_DIR; Mock ML и Mock ТОиР различаются командой uvicorn",
+        "Образ бэкенда многоэтапный с uv sync --frozen, в контейнере слушает 0.0.0.0:8000",
+        "Образ фронта: node:22, npm ci && npm run build, затем nginx:alpine",
+        "nginx: SPA fallback на index.html, /api → backend:8000, sw.js и index.html с Cache-Control: no-cache",
+        "Все три образа собираются docker build без ошибок"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T4",
+        "T8"
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "docker-compose.yml и профиль tunnel",
+      "slice": "005-docker-compose.md",
+      "goal": "docker compose up поднимает 4 сервиса, профиль tunnel добавляет HTTPS через cloudflared.",
+      "criteria": [
+        "Сервисы и порты хоста: frontend 0.0.0.0:8080, mock-ml 127.0.0.1:8001, mock-toir 127.0.0.1:8002, backend не публикуется",
+        "Бэкенду переопределены MOCK_ML_URL=http://mock-ml:8001, MOCK_TOIR_URL=http://mock-toir:8002 и пути в /mock; .env не правится",
+        "Тома: MOCK_DIR → /mock:ro, config/ → /app/config:ro, data/ → /app/data",
+        "Healthcheck /health у моков и /api/health у бэкенда: интервал 5 с, таймаут 3 с, 10 попыток; depends_on service_healthy: бэкенд ждёт моки, фронт — бэкенд",
+        "restart: frontend — unless-stopped, остальные без перезапуска",
+        "cloudflared (cloudflare/cloudflared закреплённой версии, tunnel --no-autoupdate --url http://frontend:80) только в профиле tunnel; без профиля не запускается",
+        "На чистой машине (git и Docker) cp .env.example .env && docker compose up поднимает 4 сервиса; фронт открывается с телефона в локальной сети",
+        "С профилем tunnel страница открывается с телефона по HTTPS, PWA ставится и запускается с иконки"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T9"
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "README запуска",
+      "slice": "005-docker-compose.md",
+      "goal": "В README описан запуск всеми способами.",
+      "criteria": [
+        "README описывает cp .env.example .env и docker compose up",
+        "README описывает профиль tunnel: адрес в логах cloudflared, ссылкой не делиться до появления кодов доступа",
+        "README описывает запуск без Docker: бэкенд через uv run, фронт через npm run dev, моки через uvicorn из MOCK_DIR"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T10"
+      ]
+    }
+  ]
+}
