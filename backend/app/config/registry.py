@@ -1,7 +1,10 @@
+from collections.abc import Callable
+
 from pydantic import BaseModel
 
 from app.config.external_services import ExternalServices
 from app.config.fleet_groups import FleetGroupsConfig
+from app.config.rules_checks import check_rules
 from app.config.scenarios import ScenariosConfig
 
 # Файлы config/ и их схемы. Новый файл — одна строка здесь.
@@ -11,3 +14,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "scenarios.yaml": ScenariosConfig,
     "fleet-groups.yaml": FleetGroupsConfig,
 }
+
+# Проверки между файлами и словарём текстов: (файлы, тексты) -> строки ошибок «файл: поле — …»
+CrossCheck = Callable[[dict[str, BaseModel], dict[str, str]], list[str]]
+CROSS_CHECKS: list[CrossCheck] = [check_rules]

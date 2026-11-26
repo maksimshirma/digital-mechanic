@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 AnomalyCode = Annotated[str, StringConstraints(pattern=r"^F(0[1-9]|1[0-4])$")]
 ScenarioId = Annotated[str, StringConstraints(pattern=r"^S\d{2}$")]
@@ -17,6 +17,12 @@ class Levels(BaseModel):
 
     high: Ratio
     medium: Ratio
+
+    @model_validator(mode="after")
+    def _medium_below_high(self) -> "Levels":
+        if self.medium >= self.high:
+            raise ValueError("medium должен быть меньше high")
+        return self
 
 
 class Thresholds(BaseModel):

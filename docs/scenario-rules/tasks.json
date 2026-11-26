@@ -15,7 +15,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -31,7 +31,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
