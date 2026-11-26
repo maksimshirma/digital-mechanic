@@ -1,0 +1,84 @@
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.adapters.post import run_diagnosis
+from app.adapters.result import Failure, Ok
+from app.agent.search import UnavailableSearch
+from app.agent.tools import Tool, ToolContext, ToolError
+from app.db.checks import add_check, stored_result
+from app.db.models import Check, DiagnosticSession
+from app.db.sessions import SessionClosedError
+from app.rules.engine import PastCheck
+
+ML_FIELDS = (
+    "status",
+    "anomaly_type",
+    "anomaly_title",
+    "anomaly_score",
+    "confidence",
+    "signal_quality",
+    "description",
+)
+
+
+class NoArgs(BaseModel):
+    pass
+
+
+def past_checks(db: Session, vehicle_id: str) -> list[PastCheck]:
+    """Прошлые проверки ТС из любых сессий, новые сверху."""
+    rows = db.scalars(
+        select(Check)
+        .join(DiagnosticSession, Check.session_id == DiagnosticSession.id)
+        .where(DiagnosticSession.vehicle_id == vehicle_id)
+        .order_by(Check.checked_at.desc(), Check.id.desc())
+    )
+    return [PastCheck(check.ml_response, stored_result(check)) for check in rows]
+
+
+async def run_diagnostics(context: ToolContext, _: NoArgs) -> dict:
+    vehicle_id = context.card.vehicle_id
+    diagnosis = await run_diagnosis(context.adapters.post, context.adapters.ml, vehicle_id)
+    if diagnosis.exhausted:
+        raise ToolError(
+            "записанных проверок этого ТС больше нет",
+            "Сказать механику, что нужна новая запись звука; диагноз не ставить.",
+        )
+    outcome = diagnosis.result.value if isinstance(diagnosis.result, Ok) else diagnosis.result
+    search = context.search
+    manual = (
+        (lambda model, title: bool(search.search(model, title)))
+        if search.available and not isinstance(search, UnavailableSearch)
+        else None
+    )
+    with context.session_factory() as db:
+        session = db.get(DiagnosticSession, context.session_id)
+        scenario = context.engine.decide(outcome, context.card, past_checks(db, vehicle_id), manual)
+        if isinstance(outcome, dict):
+            try:
+                add_check(db, session, outcome, scenario)
+            except SessionClosedError:
+                raise ToolError(
+                    "сессия завершена", "Попросить механика начать новую сессию."
+                ) from None
+    observation: dict = {"scenario": scenario.to_dict()}
+    observation["scenario"]["action_text"] = context.texts.get(
+        f"scenario.{scenario.scenario}.action", scenario.action
+    )
+    if isinstance(outcome, Failure):
+        observation["failure"] = {"reason": outcome.reason}
+    else:
+        observation["ml"] = {key: outcome.get(key) for key in ML_FIELDS}
+    return observation
+
+
+DIAGNOSTICS = Tool(
+    name="run_diagnostics",
+    description=(
+        "Получить результат проверки двигателя выбранного ТС: ответ ML и сценарий с ограничениями "
+        "(действие, можно ли предлагать заявку, срочность). Аргументов нет."
+    ),
+    args=NoArgs,
+    handler=run_diagnostics,
+)
