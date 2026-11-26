@@ -125,7 +125,7 @@
         "Замена logo.svg и npm run icons меняют иконки без правки кода",
         "npm test и npm run lint проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T5"
       ]
