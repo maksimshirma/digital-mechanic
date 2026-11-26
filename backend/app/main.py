@@ -1,7 +1,11 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, FastAPI
 
 from app.config.errors import ConfigError, exit_with
 from app.config.loader import load_config
+from app.db.bootstrap import prepare_database
 from app.logging_setup import add_request_logging, configure_logging
 
 try:
@@ -19,6 +23,16 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-app = FastAPI(title="Цифровой механик")
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine, session_factory = prepare_database(
+        config.settings.database_url, config.settings.subscription_limit_usd
+    )
+    app.state.session_factory = session_factory
+    yield
+    engine.dispose()
+
+
+app = FastAPI(title="Цифровой механик", lifespan=lifespan)
 app.include_router(api)
 add_request_logging(app)
