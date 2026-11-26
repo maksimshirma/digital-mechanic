@@ -16,11 +16,18 @@ from app.config.errors import ConfigError, exit_with
 from app.config.external_services import ExternalServices
 from app.config.fleet_groups import FleetGroupsConfig
 from app.config.loader import load_config
+from app.config.manuals import ManualsConfig, RagConfig, check_manual_models
 from app.config.scenarios import ScenariosConfig
 from app.db.bootstrap import prepare_database
 from app.db.history_import import import_history, load_vehicles
+from app.library.api import router as library_router
+from app.library.files import router as files_router
+from app.library.service import DocumentLibrary
 from app.llm.factory import build_llm_client
 from app.logging_setup import add_request_logging, configure_logging
+from app.rag.embeddings import SentenceTransformerEmbedder
+from app.rag.starter import DataDirs
+from app.rag.store import NumpyBm25Store
 from app.rules.backfill import fill_scenarios
 from app.rules.engine import ScenarioEngine
 
@@ -28,6 +35,11 @@ try:
     config = load_config()
     vehicles = load_vehicles(config.settings.vehicles_path)
     services = config.file("external-services.yaml", ExternalServices)
+    manuals_errors = check_manual_models(
+        config.file("manuals.yaml", ManualsConfig), {v.engine_model for v in vehicles}
+    )
+    if manuals_errors:
+        raise ConfigError(manuals_errors)
     scenario_engine = ScenarioEngine(
         config.file("scenarios.yaml", ScenariosConfig),
         config.file("fleet-groups.yaml", FleetGroupsConfig),
@@ -66,7 +78,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.texts = config.texts
     app.state.agent_config = config.file("agent.yaml", AgentConfig)
     app.state.llm, llm_http = build_llm_client(config.settings, config.texts)
+    dirs = DataDirs()
+    store = NumpyBm25Store(dirs.index)
+    embedder = SentenceTransformerEmbedder(config.file("rag.yaml", RagConfig).embedding_model)
+    library = DocumentLibrary(
+        session_factory, store, embedder, dirs, {v.engine_model for v in vehicles}
+    )
+    library.purge_interrupted()
+    library.start()
+    library.start_starter(
+        config.file("manuals.yaml", ManualsConfig), config.settings.manuals_source_dir
+    )
+    app.state.library = library
     yield
+    library.stop()
     await llm_http.aclose()
     await ml.aclose()
     await toir.aclose()
@@ -75,5 +100,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Цифровой механик", lifespan=lifespan)
 api.include_router(agent_router)
+api.include_router(library_router)
+api.include_router(files_router)
 app.include_router(api)
 add_request_logging(app)
