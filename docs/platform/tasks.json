@@ -71,7 +71,7 @@
         "Тест pytest: неверный YAML останавливает старт с сообщением «файл и поле»",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3"
       ]
