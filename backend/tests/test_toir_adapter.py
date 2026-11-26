@@ -127,6 +127,6 @@ def test_toir_url_comes_from_settings_without_code_changes():
     from app.main import app, config
 
     with TestClient(app):
-        client = app.state.toir._client
+        client = app.state.adapters.toir._client
         assert str(client.base_url).rstrip("/") == str(config.settings.mock_toir_url).rstrip("/")
-        assert app.state.toir._timeouts.retries == 0
+        assert app.state.adapters.toir._timeouts.retries == 0

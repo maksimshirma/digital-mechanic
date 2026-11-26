@@ -26,19 +26,26 @@ def _last_check(vehicle: RecordedVehicle) -> RecordedCheck | None:
     return max(vehicle.sessions, key=lambda recorded: recorded.checked_at)
 
 
-def play_last_check(session: Session, vehicle: RecordedVehicle) -> StubOutcome:
-    """Автоматическая выдача: последняя проверка ТС один раз, дальше — «закончились»."""
-    progress = session.get(StubProgress, vehicle.vehicle_id)
-    if progress is None:
-        progress = StubProgress(vehicle_id=vehicle.vehicle_id)
-        session.add(progress)
+def issue_last_check(session: Session, vehicle: RecordedVehicle) -> StubOutcome:
+    """Автоматическая выдача: последняя проверка ТС, пока она не отмечена израсходованной.
+
+    Ничего не меняет: расход отмечает `mark_used` по исходу вызова ML.
+    """
     last = _last_check(vehicle)
-    if last is None or progress.last_check_played:
-        session.commit()
+    progress = session.get(StubProgress, vehicle.vehicle_id)
+    if last is None or (progress is not None and progress.last_check_played):
         return StubOutcome(check=None)
+    return StubOutcome(check=last)
+
+
+def mark_used(session: Session, vehicle_id: str) -> None:
+    """Отмечает последнюю проверку ТС израсходованной; повторный вызов безвреден."""
+    progress = session.get(StubProgress, vehicle_id)
+    if progress is None:
+        progress = StubProgress(vehicle_id=vehicle_id)
+        session.add(progress)
     progress.last_check_played = True
     session.commit()
-    return StubOutcome(check=last)
 
 
 def pick_check(vehicle: RecordedVehicle, ml_session_id: str) -> RecordedCheck:

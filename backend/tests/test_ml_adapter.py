@@ -146,6 +146,6 @@ def test_ml_url_comes_from_settings_without_code_changes():
     from app.main import app, config
 
     with TestClient(app):
-        client = app.state.ml._client
+        client = app.state.adapters.ml._client
         assert str(client.base_url).rstrip("/") == str(config.settings.mock_ml_url).rstrip("/")
-        assert app.state.ml._timeouts.retries == 2
+        assert app.state.adapters.ml._timeouts.retries == 2

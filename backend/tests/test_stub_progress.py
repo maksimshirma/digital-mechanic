@@ -8,8 +8,9 @@ from app.db.history_import import RecordedCheck, RecordedVehicle, import_history
 from app.db.models import Check, DiagnosticSession, StubProgress
 from app.db.stub_progress import (
     EXHAUSTED_MESSAGE,
+    issue_last_check,
+    mark_used,
     pick_check,
-    play_last_check,
     reset_progress,
 )
 
@@ -22,6 +23,14 @@ def vehicle(vehicle_id: str, *checks: tuple[str, str]) -> RecordedVehicle:
             for session_id, checked_at in checks
         ],
     )
+
+
+def play(session, vehicle):
+    """Выдача с отметкой расхода: как после ответа ML 200."""
+    outcome = issue_last_check(session, vehicle)
+    if not outcome.exhausted:
+        mark_used(session, vehicle.vehicle_id)
+    return outcome
 
 
 @pytest.fixture
@@ -49,7 +58,7 @@ def factory(tmp_path):
 
 def test_first_play_returns_last_check_and_sets_flag(factory, car):
     with factory() as session:
-        outcome = play_last_check(session, car)
+        outcome = play(session, car)
 
         assert outcome.check.session_id == "S-0006"
         assert not outcome.exhausted
@@ -58,9 +67,9 @@ def test_first_play_returns_last_check_and_sets_flag(factory, car):
 
 def test_second_play_is_exhausted(factory, car):
     with factory() as session:
-        play_last_check(session, car)
+        play(session, car)
 
-        outcome = play_last_check(session, car)
+        outcome = play(session, car)
 
     assert outcome.exhausted
     assert outcome.check is None
@@ -69,43 +78,43 @@ def test_second_play_is_exhausted(factory, car):
 
 def test_progress_survives_new_database_session(factory, car):
     with factory() as session:
-        play_last_check(session, car)
+        play(session, car)
 
     with factory() as session:
-        assert play_last_check(session, car).exhausted
+        assert play(session, car).exhausted
 
 
 def test_vehicle_without_checks_is_exhausted(factory):
     with factory() as session:
-        assert play_last_check(session, vehicle("EMPTY")).exhausted
+        assert play(session, vehicle("EMPTY")).exhausted
 
 
 def test_reset_one_vehicle_plays_last_check_again_and_keeps_others(factory, car, other):
     with factory() as session:
-        play_last_check(session, car)
-        play_last_check(session, other)
+        play(session, car)
+        play(session, other)
 
         reset_progress(session, "M333YK47")
 
-        assert play_last_check(session, car).check.session_id == "S-0006"
-        assert play_last_check(session, other).exhausted
+        assert play(session, car).check.session_id == "S-0006"
+        assert play(session, other).exhausted
 
 
 def test_reset_all_resets_every_vehicle(factory, car, other):
     with factory() as session:
-        play_last_check(session, car)
-        play_last_check(session, other)
+        play(session, car)
+        play(session, other)
 
         reset_progress(session)
 
-        assert not play_last_check(session, car).exhausted
-        assert not play_last_check(session, other).exhausted
+        assert not play(session, car).exhausted
+        assert not play(session, other).exhausted
 
 
 def test_reset_keeps_sessions_and_checks(factory, car):
     import_history(factory, [car])
     with factory() as session:
-        play_last_check(session, car)
+        play(session, car)
         before = (
             session.scalar(select(func.count()).select_from(DiagnosticSession)),
             session.scalar(select(func.count()).select_from(Check)),
@@ -127,7 +136,7 @@ def test_manual_pick_includes_imported_and_does_not_change_progress(factory, car
         assert pick_check(car, "S-0006").session_id == "S-0006"
         assert session.get(StubProgress, "M333YK47") is None
 
-        play_last_check(session, car)
+        play(session, car)
         pick_check(car, "S-0005")
 
         assert session.get(StubProgress, "M333YK47").last_check_played is True
@@ -136,3 +145,21 @@ def test_manual_pick_includes_imported_and_does_not_change_progress(factory, car
 def test_manual_pick_of_unknown_check_fails(car):
     with pytest.raises(LookupError, match="S-9999"):
         pick_check(car, "S-9999")
+
+
+def test_issue_changes_nothing_and_repeats_the_same_check(factory, car):
+    with factory() as session:
+        first = issue_last_check(session, car)
+        second = issue_last_check(session, car)
+
+        assert first.check.session_id == second.check.session_id == "S-0006"
+        assert session.get(StubProgress, "M333YK47") is None
+
+
+def test_mark_used_exhausts_and_is_idempotent(factory, car):
+    with factory() as session:
+        mark_used(session, "M333YK47")
+        mark_used(session, "M333YK47")
+
+        assert issue_last_check(session, car).exhausted
+        assert session.get(StubProgress, "M333YK47").last_check_played is True
