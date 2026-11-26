@@ -162,7 +162,7 @@
         "nginx: SPA fallback на index.html, /api → backend:8000, sw.js и index.html с Cache-Control: no-cache",
         "Все три образа собираются docker build без ошибок"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T4",
         "T8"
