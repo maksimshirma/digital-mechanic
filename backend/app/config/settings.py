@@ -2,7 +2,15 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, HttpUrl, SecretStr, ValidationError, field_validator
+from pydantic import (
+    AfterValidator,
+    Field,
+    HttpUrl,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config.errors import ConfigError, format_validation_error
@@ -61,6 +69,14 @@ class Settings(BaseSettings):
         if not isinstance(value, str):
             return value
         return value.upper() if info.field_name == "log_level" else value.lower()
+
+    @field_validator("chief_access_code")
+    @classmethod
+    def _codes_differ(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
+        access = info.data.get("access_code")
+        if access is not None and value.get_secret_value() == access.get_secret_value():
+            raise ValueError("должен отличаться от ACCESS_CODE")
+        return value
 
     @field_validator("database_url")
     @classmethod

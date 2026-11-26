@@ -31,6 +31,12 @@ class PhotoKind(enum.StrEnum):
     CHAT = "chat"
 
 
+class SpendKind(enum.StrEnum):
+    LLM = "llm"
+    ML = "ml"
+    PLATE = "plate"
+
+
 class DocumentStatus(enum.StrEnum):
     PROCESSING = "processing"
     READY = "ready"
@@ -56,6 +62,20 @@ class Subscriber(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     limit_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+
+
+class SpendRecord(Base):
+    """Платный вызов подписчика: расход периода — сумма записей, отдельного счётчика нет."""
+
+    __tablename__ = "spend_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subscriber_id: Mapped[str] = mapped_column(ForeignKey("subscribers.id"), index=True)
+    kind: Mapped[SpendKind] = mapped_column(_enum(SpendKind))
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+    # Распознавание госномера идёт до сессии
+    session_id: Mapped[int | None] = mapped_column(ForeignKey("sessions.id"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
 class DiagnosticSession(Base):

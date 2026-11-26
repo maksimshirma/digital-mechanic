@@ -1,7 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 
+from app.access.guard import require_chief
 from app.library.service import DocumentInUse, DocumentLibrary, DocumentNotFound, UploadRejected
 
 router = APIRouter(prefix="/library", tags=["library"])
@@ -11,7 +12,7 @@ def _library(request: Request) -> DocumentLibrary:
     return request.app.state.library
 
 
-@router.post("/documents", status_code=202)
+@router.post("/documents", status_code=202, dependencies=[Depends(require_chief)])
 def upload_document(
     request: Request,
     file: UploadFile,
@@ -48,7 +49,9 @@ def list_documents(request: Request) -> list[dict]:
     ]
 
 
-@router.post("/documents/{document_id}/archive", status_code=204)
+@router.post(
+    "/documents/{document_id}/archive", status_code=204, dependencies=[Depends(require_chief)]
+)
 def archive_document(request: Request, document_id: str) -> None:
     try:
         _library(request).archive(document_id)
@@ -56,7 +59,7 @@ def archive_document(request: Request, document_id: str) -> None:
         raise HTTPException(404, "Документ не найден") from None
 
 
-@router.delete("/documents/{document_id}", status_code=204)
+@router.delete("/documents/{document_id}", status_code=204, dependencies=[Depends(require_chief)])
 def delete_document(request: Request, document_id: str) -> None:
     try:
         _library(request).delete(document_id)

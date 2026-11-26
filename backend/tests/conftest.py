@@ -46,3 +46,29 @@ VALID_ENV = {
 # Настоящий ключ нужен только живой проверке кэша; остальные тесты работают с пустым
 LIVE_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 os.environ.update(VALID_ENV)
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def open_access():
+    """Прочие тесты ходят в API как главный механик; доступ проверяют тесты с `strict_access`."""
+    from app.access.guard import require_access
+    from app.access.tokens import Role
+    from app.main import app
+
+    app.dependency_overrides[require_access] = lambda: Role.CHIEF
+    yield
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def strict_access(open_access):
+    """Настоящая проверка доступа; клиент ходит по https, иначе Secure-cookie не вернётся."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    app.dependency_overrides.clear()
+    return TestClient(app, base_url="https://testserver")

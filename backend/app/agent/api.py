@@ -11,13 +11,15 @@ from app.agent.plate_recognition import recognize_plate
 from app.agent.search import UnavailableSearch
 from app.agent.stream import stream_events
 from app.agent.tools import ToolContext
-from app.db.models import DiagnosticSession, SessionStatus
+from app.db.models import DiagnosticSession, SessionStatus, SpendKind
 from app.db.search import parse_session_id
 from app.hooks.alerts import JournalAlerts
 from app.journal.recorder import JournalRecorder
 from app.journal.services import JournaledMl, JournaledToir
 from app.llm.client import LlmUnavailable
 from app.llm.types import LlmError
+from app.spend.cutoff import LIMIT_REASON, limit_exceeded, limit_stream
+from app.spend.metered import MeteredLlm, MeteredMl
 
 router = APIRouter()
 
@@ -41,7 +43,7 @@ def build_session_agent(state, session_db_id: int, card):
     )
     adapters = replace(
         state.adapters,
-        ml=JournaledMl(state.adapters.ml, journal),
+        ml=JournaledMl(MeteredMl(state.adapters.ml, state.ledger, session_db_id), journal),
         toir=JournaledToir(state.adapters.toir, journal),
     )
     context = ToolContext(
@@ -55,7 +57,7 @@ def build_session_agent(state, session_db_id: int, card):
         ticket_template=state.ticket_template,
     )
     return build_agent(
-        llm=state.llm,
+        llm=MeteredLlm(state.llm, state.ledger, session_id=session_db_id),
         tool_context=context,
         texts=state.texts,
         config=state.agent_config,
@@ -88,6 +90,11 @@ async def agent_stream(session_id: str, body: AgentRequest, request: Request):
         images = validate_images(body.images)
     except InvalidImage as error:
         raise HTTPException(422, str(error)) from None
+    sse_headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    if limit_exceeded(state.ledger):
+        return StreamingResponse(
+            limit_stream(state.texts), media_type="text/event-stream", headers=sse_headers
+        )
     agent = build_session_agent(state, db_id, card)
     history = [message.model_dump() for message in body.history]
 
@@ -99,7 +106,7 @@ async def agent_stream(session_id: str, body: AgentRequest, request: Request):
     return StreamingResponse(
         stream_events(run, state.texts["agent.stream_interrupted"]),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers=sse_headers,
     )
 
 
@@ -126,8 +133,17 @@ async def recognize(body: PlateRequest, request: Request) -> dict:
     except InvalidImage as error:
         raise HTTPException(422, str(error)) from None
     cards = state.adapters.registry.vehicles()
+    if limit_exceeded(state.ledger):
+        return {
+            "status": "choose_from_list",
+            "reason": LIMIT_REASON,
+            "plate": None,
+            "vehicles": [_vehicle(card) for card in cards],
+        }
     try:
-        result = await recognize_plate(state.llm, state.texts, body.image, cards)
+        result = await recognize_plate(
+            MeteredLlm(state.llm, state.ledger, SpendKind.PLATE), state.texts, body.image, cards
+        )
     except (LlmUnavailable, LlmError) as error:
         message = getattr(error, "message", state.texts["llm.unavailable"])
         raise HTTPException(503, message) from None
