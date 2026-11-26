@@ -43,3 +43,15 @@ def test_sqlite_foreign_keys_enabled(tmp_path):
     with engine.connect() as connection:
         assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
     engine.dispose()
+
+
+def test_drafts_have_check_id_foreign_key(tmp_path):
+    url = f"sqlite:///{tmp_path / 'draft.db'}"
+    upgrade_to_head(url)
+
+    engine = make_engine(url)
+    columns = {c["name"] for c in inspect(engine).get_columns("drafts")}
+    foreign_keys = inspect(engine).get_foreign_keys("drafts")
+    engine.dispose()
+    assert "check_id" in columns
+    assert any(fk["referred_table"] == "checks" for fk in foreign_keys)

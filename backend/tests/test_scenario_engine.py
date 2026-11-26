@@ -107,3 +107,40 @@ def test_threshold_change_in_yaml_changes_result(tmp_path):
     result = ScenarioEngine(*rules).decide(CONTRACT_EXAMPLE, DIESEL_236, [])
 
     assert result.scenario == "S10"
+
+
+def test_s13_result_carries_ticket_warning_key(engine):
+    result = engine.decide(check("S-1", "anomaly", "F01", 0.6, 0.6), DIESEL_236, [])
+
+    assert result.ticket_warning == "scenario.S13.ticket_warning"
+    assert result.to_dict()["ticket_warning"] == "scenario.S13.ticket_warning"
+
+
+def test_other_scenarios_have_no_ticket_warning(engine):
+    s10 = engine.decide(check("S-1", "anomaly", "F01", 0.9, 0.9), DIESEL_236, [])
+    s14 = engine.decide(check("S-2", "anomaly", "F01", 0.4, 0.9), DIESEL_236, [])
+
+    assert s10.ticket_warning is None and s14.ticket_warning is None
+
+
+def test_s13_after_warning_modifier_keeps_ticket_warning(engine):
+    # S15 понижает уверенность до средней: главным остаётся S15-прозрачный, итог S13
+    result = engine.decide(check("S-1", "anomaly", "F01", 0.9, 0.9, "warning"), DIESEL_236, [])
+
+    assert result.scenario == "S13" and result.ticket_warning == "scenario.S13.ticket_warning"
+
+
+def test_stored_result_without_ticket_warning_still_loads():
+    from app.rules.result import ScenarioResult
+
+    old = {
+        "scenario": "S10",
+        "base": "S10",
+        "modifiers": [],
+        "action": "scenario.S10.action",
+        "ticket": "offer",
+        "urgency": "high",
+        "notify_chief": False,
+    }
+
+    assert ScenarioResult.from_dict(old).ticket_warning is None

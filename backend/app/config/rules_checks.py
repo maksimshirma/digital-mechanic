@@ -35,4 +35,16 @@ def check_rules(files: dict[str, BaseModel], texts: dict[str, str]) -> list[str]
         for scenario, params in rules.scenarios.items()
         if params.action not in texts
     ]
+    errors += [
+        f"config/{SCENARIOS}: scenarios.{scenario}.ticket_warning — ключа «{params.ticket_warning}»"
+        f" нет в {TEXTS_SOURCE}"
+        for scenario, params in rules.scenarios.items()
+        if params.ticket_warning and params.ticket_warning not in texts
+    ]
+    errors += [
+        f"config/{SCENARIOS}: scenarios.{scenario}.ticket_warning — нужен сценарию"
+        f" с ticket: offer_with_warning"
+        for scenario, params in rules.scenarios.items()
+        if params.ticket == "offer_with_warning" and not params.ticket_warning
+    ]
     return errors

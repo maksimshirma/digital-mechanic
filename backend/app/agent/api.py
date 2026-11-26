@@ -13,6 +13,7 @@ from app.agent.stream import stream_events
 from app.agent.tools import ToolContext
 from app.db.models import DiagnosticSession, SessionStatus
 from app.db.search import parse_session_id
+from app.hooks.alerts import JournalAlerts
 from app.journal.recorder import JournalRecorder
 from app.journal.services import JournaledMl, JournaledToir
 from app.llm.client import LlmUnavailable
@@ -31,6 +32,37 @@ class AgentRequest(BaseModel):
     text: str = Field(default="", description="Вопрос механика; для кнопки не нужен")
     history: list[HistoryMessage] = []
     images: list[str] = Field(default=[], description="Фото вопроса: data URL, JPEG или PNG")
+
+
+def build_session_agent(state, session_db_id: int, card):
+    """Агент одной сессии: журнал, адаптеры с записью вызовов и всё, что нужно инструментам."""
+    journal = JournalRecorder(
+        state.session_factory, session_db_id, state.journal_secrets, state.limits
+    )
+    adapters = replace(
+        state.adapters,
+        ml=JournaledMl(state.adapters.ml, journal),
+        toir=JournaledToir(state.adapters.toir, journal),
+    )
+    context = ToolContext(
+        session_factory=state.session_factory,
+        session_id=session_db_id,
+        card=card,
+        adapters=adapters,
+        engine=state.scenario_engine,
+        search=getattr(state, "manual_search", UnavailableSearch()),
+        texts=state.texts,
+        ticket_template=state.ticket_template,
+    )
+    return build_agent(
+        llm=state.llm,
+        tool_context=context,
+        texts=state.texts,
+        config=state.agent_config,
+        journal=journal,
+        units=getattr(state, "unit_table", None),
+        alerts=JournalAlerts(journal),
+    )
 
 
 @router.post("/sessions/{session_id}/agent/stream")
@@ -56,28 +88,7 @@ async def agent_stream(session_id: str, body: AgentRequest, request: Request):
         images = validate_images(body.images)
     except InvalidImage as error:
         raise HTTPException(422, str(error)) from None
-    journal = JournalRecorder(state.session_factory, db_id, state.journal_secrets, state.limits)
-    adapters = replace(
-        state.adapters,
-        ml=JournaledMl(state.adapters.ml, journal),
-        toir=JournaledToir(state.adapters.toir, journal),
-    )
-    context = ToolContext(
-        session_factory=state.session_factory,
-        session_id=db_id,
-        card=card,
-        adapters=adapters,
-        engine=state.scenario_engine,
-        search=getattr(state, "manual_search", UnavailableSearch()),
-        texts=state.texts,
-    )
-    agent = build_agent(
-        llm=state.llm,
-        tool_context=context,
-        texts=state.texts,
-        config=state.agent_config,
-        journal=journal,
-    )
+    agent = build_session_agent(state, db_id, card)
     history = [message.model_dump() for message in body.history]
 
     async def run(emit):

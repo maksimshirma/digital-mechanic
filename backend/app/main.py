@@ -11,6 +11,7 @@ from app.adapters.post import DbPostStation
 from app.adapters.registry import JsonVehicleRegistry
 from app.adapters.toir import HttpToirAdapter
 from app.agent.api import router as agent_router
+from app.agent.quantities import UnitTable
 from app.config.agent import AgentConfig
 from app.config.errors import ConfigError, exit_with
 from app.config.external_services import ExternalServices
@@ -19,6 +20,8 @@ from app.config.limits import LimitsConfig
 from app.config.loader import load_config
 from app.config.manuals import ManualsConfig, RagConfig, check_manual_models
 from app.config.scenarios import ScenariosConfig
+from app.config.ticket_template import TicketTemplate
+from app.config.units import UnitsConfig
 from app.db.bootstrap import prepare_database
 from app.db.history_import import import_history, load_vehicles
 from app.journal.api import router as journal_router
@@ -34,6 +37,7 @@ from app.rag.starter import DataDirs
 from app.rag.store import NumpyBm25Store
 from app.rules.backfill import fill_scenarios
 from app.rules.engine import ScenarioEngine
+from app.tickets.api import router as tickets_router
 
 try:
     config = load_config()
@@ -83,6 +87,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.journal_secrets = secrets_from_settings(config.settings)
     app.state.limits = config.file("limits.yaml", LimitsConfig)
     app.state.agent_config = config.file("agent.yaml", AgentConfig)
+    app.state.ticket_template = config.file("ticket-template.yaml", TicketTemplate)
+    app.state.unit_table = UnitTable(config.file("units.yaml", UnitsConfig))
     app.state.llm, llm_http = build_llm_client(config.settings, config.texts)
     dirs = DataDirs()
     store = NumpyBm25Store(dirs.index)
@@ -108,6 +114,7 @@ app = FastAPI(title="Цифровой механик", lifespan=lifespan)
 api.include_router(agent_router)
 api.include_router(journal_router)
 api.include_router(cost_router)
+api.include_router(tickets_router)
 api.include_router(library_router)
 api.include_router(files_router)
 app.include_router(api)

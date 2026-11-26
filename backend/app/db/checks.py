@@ -1,11 +1,11 @@
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db.base import utcnow
-from app.db.models import Check, DiagnosticSession
+from app.db.models import Check, DiagnosticSession, Draft
 from app.db.sessions import require_active
 from app.rules.result import ScenarioResult
 
@@ -35,6 +35,8 @@ def add_check(
 
     `result` — итог движка сценариев; None — сценарий посчитает дозаполнение при старте.
 
+    Валидная проверка удаляет черновик сессии в той же транзакции.
+
     Сбои ML (404, 422, таймаут, 5xx) — не ответ по контракту и проверкой не становятся:
     их фиксирует журнал, сессия остаётся как есть.
     """
@@ -57,6 +59,9 @@ def add_check(
         checked_at=utcnow(),
     )
     db.add(check)
+    if is_valid(check):
+        # Заявка строится по последней валидной проверке: черновик старой проверки не нужен
+        db.execute(delete(Draft).where(Draft.session_id == session.id))
     db.commit()
     return check
 

@@ -36,6 +36,8 @@ async def stream_events(
             payload = {"text": result.text}
             if result.verdict is not None:
                 payload["verdict"] = result.verdict
+            if result.ticket is not None:
+                payload["ticket"] = result.ticket
             await queue.put((TEXT, payload))
             await queue.put((DONE, {"steps": result.steps, "limit_reached": result.limit_reached}))
         except (LlmUnavailable, VerdictRejected) as error:

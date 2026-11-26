@@ -174,3 +174,37 @@ def test_missing_texts_file_is_an_error(tmp_path):
     copy_rules(tmp_path)
 
     assert errors_with_texts(tmp_path, tmp_path / "ru.json") == ["ru.json — файл не найден"]
+
+
+def test_s13_has_ticket_warning_key_and_text():
+    config = load_config(config_dir=CONFIG_DIR, _env_file=None)
+
+    rules = config.file("scenarios.yaml", ScenariosConfig)
+    assert rules.scenarios["S13"].ticket_warning == "scenario.S13.ticket_warning"
+    assert config.texts["scenario.S13.ticket_warning"]
+    assert [s for s, p in rules.scenarios.items() if p.ticket_warning] == ["S13"]
+
+
+def test_ticket_warning_key_must_exist_in_texts(tmp_path):
+    edit(
+        copy_rules(tmp_path),
+        "scenarios.yaml",
+        "ticket_warning: scenario.S13.ticket_warning",
+        "ticket_warning: scenario.S13.nope",
+    )
+
+    [line] = errors_with_texts(tmp_path)
+    assert line.startswith("config/scenarios.yaml: scenarios.S13.ticket_warning — ключа")
+    assert "scenario.S13.nope" in line
+
+
+def test_offer_with_warning_requires_ticket_warning(tmp_path):
+    edit(
+        copy_rules(tmp_path),
+        "scenarios.yaml",
+        ", ticket_warning: scenario.S13.ticket_warning",
+        "",
+    )
+
+    [line] = errors_with_texts(tmp_path)
+    assert line.startswith("config/scenarios.yaml: scenarios.S13.ticket_warning — ")

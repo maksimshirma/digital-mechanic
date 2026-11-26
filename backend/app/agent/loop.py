@@ -49,6 +49,8 @@ class AgentResult:
     conversation: list[Message] = field(default_factory=list)
     # Вердикт кнопки «Получить результат»; для вопросов в чате пусто
     verdict: dict | None = None
+    # Блок «заявка» ответа на пересборку черновика; для вердикта он внутри `verdict`
+    ticket: dict | None = None
 
 
 class AgentLoop:
