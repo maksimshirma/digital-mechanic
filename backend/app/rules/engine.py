@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -12,6 +13,10 @@ Level = Literal["low", "medium", "high"]
 LEVELS: tuple[Level, ...] = ("low", "medium", "high")
 
 CHECK_FAILED = "S30"
+# Не дефект: модель не уверена (S14) или код не подходит к двигателю (S19)
+NOT_DEFECTS = frozenset({"S14", "S19"})
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -20,6 +25,18 @@ class PastCheck:
 
     ml_response: dict
     result: ScenarioResult | None
+
+    def is_valid(self) -> bool:
+        """Валидна любая проверка, кроме `check_failed` и S19."""
+        if self.ml_response.get("status") == "check_failed":
+            return False
+        return self.result is None or self.result.scenario != "S19"
+
+    def is_defect(self) -> bool:
+        """Дефект — `anomaly`, кроме S14 и S19; ещё не посчитанная `anomaly` — дефект."""
+        if self.ml_response.get("status") != "anomaly":
+            return False
+        return self.result is None or self.result.scenario not in NOT_DEFECTS
 
 
 # (модель двигателя, название неисправности) -> есть ли данные в руководствах двигателя
@@ -58,11 +75,20 @@ class ScenarioEngine:
             return self._plain(outcome.scenario.value)
         if outcome["status"] == "check_failed":
             return self._plain(CHECK_FAILED)
+        valid = [past for past in history if past.is_valid()]
         if outcome["status"] == "normal":
-            return self._plain("S00")
-        return self._anomaly(outcome)
+            # Окно — последние M валидных проверок вместе с текущей
+            window = valid[: self._groups.window - 1]
+            return self._plain("S02" if any(past.is_defect() for past in window) else "S00")
+        return self._anomaly(outcome, card, valid, search)
 
-    def _anomaly(self, response: dict) -> ScenarioResult:
+    def _anomaly(
+        self,
+        response: dict,
+        card: VehicleCard,
+        valid: list[PastCheck],
+        search: ManualSearch | None,
+    ) -> ScenarioResult:
         thresholds = self._rules.thresholds
         confidence = level_of(response["confidence"], thresholds.confidence)
         score = level_of(response["anomaly_score"], thresholds.score)
@@ -71,7 +97,31 @@ class ScenarioEngine:
             confidence = _lower(confidence)
             modifiers.append("S15")
         base = self._base(confidence, score)
+        code = response["anomaly_type"]
+        allowed_fuels = self._rules.fuel_codes.get(code)
+        if allowed_fuels is not None and card.fuel not in allowed_fuels:
+            modifiers.append("S19")
+        if code in self._rules.critical_codes:
+            # При любой уверенности, в том числе после понижения до низкой
+            modifiers.append("S16")
+        if base != "S14" and "S19" not in modifiers:
+            previous = valid[0] if valid else None
+            if previous and previous.is_defect() and previous.ml_response["anomaly_type"] == code:
+                modifiers.append("S17")
+            if search is not None and not self._has_manual_data(search, card, response):
+                modifiers.append("S20")
         return self._combine(base, modifiers, score)
+
+    @staticmethod
+    def _has_manual_data(search: ManualSearch, card: VehicleCard, response: dict) -> bool:
+        """Сбой поиска — не «данных нет»: S20 не применяется, сбой пишется в лог."""
+        try:
+            return search(card.engine_model, response["anomaly_title"])
+        except Exception:
+            logger.exception(
+                "поиск для S20 не удался: %s, %s", card.engine_model, response["anomaly_title"]
+            )
+            return True
 
     @staticmethod
     def _base(confidence: Level, score: Level) -> str:
