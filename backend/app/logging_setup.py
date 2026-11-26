@@ -1,6 +1,5 @@
 import json
 import logging
-import os
 import sys
 import time
 import uuid
@@ -53,11 +52,7 @@ class TextFormatter(logging.Formatter):
         return super().format(record)
 
 
-def configure_logging() -> None:
-    # Временно читаем из окружения; перенос в Settings — вместе с проверкой .env
-    level = os.environ.get("LOG_LEVEL", "INFO").upper()
-    log_format = os.environ.get("LOG_FORMAT", "json").lower()
-
+def configure_logging(level: str, log_format: str) -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(TextFormatter() if log_format == "text" else JsonFormatter())
     handler.addFilter(RequestIdFilter())

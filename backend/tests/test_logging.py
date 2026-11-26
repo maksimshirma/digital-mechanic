@@ -77,13 +77,11 @@ def test_text_format_is_human_readable():
 @pytest.mark.parametrize(
     ("log_format", "formatter"), [("json", JsonFormatter), ("text", TextFormatter)]
 )
-def test_log_format_env_selects_formatter(monkeypatch, log_format, formatter):
+def test_log_format_selects_formatter(log_format, formatter):
     root = logging.getLogger()
     saved_handlers, saved_level = root.handlers, root.level
-    monkeypatch.setenv("LOG_FORMAT", log_format)
-    monkeypatch.setenv("LOG_LEVEL", "WARNING")
     try:
-        configure_logging()
+        configure_logging("WARNING", log_format)
 
         assert isinstance(root.handlers[0].formatter, formatter)
         assert root.level == logging.WARNING

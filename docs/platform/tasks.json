@@ -52,7 +52,7 @@
         "Тест pytest: отсутствующая обязательная переменная останавливает старт с сообщением о ней",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2"
       ]
