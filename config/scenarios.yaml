@@ -22,12 +22,13 @@ precedence: [S19, S20, S16, S17, S15]
 # ticket: none | offer | offer_with_warning | by_result (по итогу базового)
 # urgency: low | medium | high | by_score | by_result | bump (на ступень выше) | none
 # notify_chief — сообщить главному механику
+# ticket_warning — ключ текста предупреждения к заявке (для ticket: offer_with_warning)
 scenarios:
   S00: {action: scenario.S00.action, ticket: none, urgency: none, notify_chief: false}
   S02: {action: scenario.S02.action, ticket: none, urgency: none, notify_chief: false}
   S10: {action: scenario.S10.action, ticket: offer, urgency: high, notify_chief: false}
   S11: {action: scenario.S11.action, ticket: offer, urgency: medium, notify_chief: false}
-  S13: {action: scenario.S13.action, ticket: offer_with_warning, urgency: by_score, notify_chief: false}
+  S13: {action: scenario.S13.action, ticket: offer_with_warning, urgency: by_score, notify_chief: false, ticket_warning: scenario.S13.ticket_warning}
   S14: {action: scenario.S14.action, ticket: none, urgency: none, notify_chief: false}
   S15: {action: scenario.S15.action, ticket: by_result, urgency: by_result, notify_chief: false}
   S16: {action: scenario.S16.action, ticket: offer, urgency: high, notify_chief: false}

@@ -55,7 +55,8 @@ def test_button_and_chat_requests_use_the_context_builder_with_scenario(factory)
     asyncio.run(entry.get_result([]))
     asyncio.run(entry.ask("Что проверить?", []))
 
-    button_request, chat_request = llm.requests[0][0], llm.requests[3][0]
+    # Четвёртый запрос — дозапрос черновика после вердикта, чат идёт пятым
+    button_request, chat_request = llm.requests[0][0], llm.requests[4][0]
     for request in (button_request, chat_request):
         assert request[0]["role"] == "system" and "цифровой механик" in request[0]["content"]
         assert "2026-11-26" in request[1]["content"]

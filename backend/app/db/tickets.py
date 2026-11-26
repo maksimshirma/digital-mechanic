@@ -24,15 +24,20 @@ def get_draft(db: Session, session: DiagnosticSession) -> Draft | None:
 
 
 def save_draft(db: Session, session: DiagnosticSession, fields: dict) -> Draft:
-    """Один черновик на сессию. Обновление заменяет поля целиком и сбрасывает подтверждения."""
+    """Один черновик на сессию, привязан к последней валидной проверке.
+
+    Обновление (пересборка моделью) заменяет поля целиком и сбрасывает оба подтверждения.
+    """
     require_active(session)
-    if last_valid_check(db, session) is None:
+    check = last_valid_check(db, session)
+    if check is None:
         raise NoValidCheckError(session)
     draft = get_draft(db, session)
     if draft is None:
-        draft = Draft(session_id=session.id, fields=fields)
+        draft = Draft(session_id=session.id, check_id=check.id, fields=fields)
         db.add(draft)
     else:
+        draft.check_id = check.id
         draft.fields = fields
         draft.first_confirmed_at = None
         draft.second_confirmed_at = None
@@ -50,6 +55,39 @@ def confirm_draft(db: Session, session: DiagnosticSession) -> Draft:
         draft.first_confirmed_at = utcnow()
     elif draft.second_confirmed_at is None:
         draft.second_confirmed_at = utcnow()
+    db.commit()
+    return draft
+
+
+def reset_confirmations(db: Session, session: DiagnosticSession) -> Draft | None:
+    """Сбрасывает оба подтверждения, поля черновика остаются; нет черновика — None."""
+    require_active(session)
+    draft = get_draft(db, session)
+    if draft is not None:
+        draft.first_confirmed_at = None
+        draft.second_confirmed_at = None
+        db.commit()
+    return draft
+
+
+# Поля, которые механик правит в черновике; остальное — от кода и модели
+EDITABLE_FIELDS = ("urgency", "operations", "conclusion")
+
+
+def edit_draft(db: Session, session: DiagnosticSession, changes: dict) -> Draft:
+    """Правка механика: urgency, работы, заключение. Подтверждения не сбрасываются.
+
+    Допустимость значений проверяет хук перед отправкой. Любое другое поле — ошибка:
+    ссылки механик не редактирует.
+    """
+    require_active(session)
+    draft = get_draft(db, session)
+    if draft is None:
+        raise DraftMissingError(f"в сессии {session.public_id} нет черновика")
+    unknown = sorted(set(changes) - set(EDITABLE_FIELDS))
+    if unknown:
+        raise ValueError(f"поля нельзя править: {', '.join(unknown)}")
+    draft.fields = {**draft.fields, **changes}
     db.commit()
     return draft
 

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.adapters.assembly import Adapters
 from app.adapters.vehicles import VehicleCard
 from app.agent.search import ManualSearch
+from app.config.ticket_template import TicketTemplate
 from app.rules.engine import ScenarioEngine
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ class ToolError(Exception):
 
 @dataclass(frozen=True)
 class ToolContext:
-    """Всё, что нужно инструментам: сессия, ТС, адаптеры, движок сценариев, поиск, тексты."""
+    """Всё, что нужно инструментам: сессия, ТС, адаптеры, сценарии, поиск, тексты, шаблон заявки."""
 
     session_factory: sessionmaker[Session]
     session_id: int
@@ -35,6 +36,7 @@ class ToolContext:
     engine: ScenarioEngine
     search: ManualSearch
     texts: dict[str, str]
+    ticket_template: TicketTemplate
 
 
 @dataclass(frozen=True)
@@ -127,7 +129,9 @@ def _error(message: str, hint: str) -> Observation:
 
 def build_registry(context: ToolContext) -> ToolRegistry:
     from app.agent.diagnostics import DIAGNOSTICS
-    from app.agent.draft import TICKET_DRAFT
+    from app.agent.draft import ticket_draft_tool
     from app.agent.manual_search import SEARCH_MANUAL
 
-    return ToolRegistry([DIAGNOSTICS, SEARCH_MANUAL, TICKET_DRAFT], context)
+    return ToolRegistry(
+        [DIAGNOSTICS, SEARCH_MANUAL, ticket_draft_tool(context.ticket_template)], context
+    )

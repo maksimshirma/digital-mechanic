@@ -110,6 +110,8 @@ class Draft(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     # Один черновик на сессию
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), unique=True)
+    # Последняя валидная проверка на момент подготовки; новая валидная проверка удаляет черновик
+    check_id: Mapped[int | None] = mapped_column(ForeignKey("checks.id"), default=None)
     fields: Mapped[dict] = mapped_column(JSON)
     first_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     second_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)

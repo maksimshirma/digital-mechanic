@@ -26,7 +26,7 @@ HTTP API потока заявки, предложение в вердикте, 
 | `POST draft/rebuild` | поток SSE цикла агента |
 | `POST ticket` | 201 `{ticket_id, message}`; 200 тот же `ticket_id`, если заявка есть; 422 `{reasons}` — хук; 502 `{scenario: "S43", kind: unavailable\|rejected, message}` |
 
-- Предложение в вердикте от кода: `ticket: {offer, warning, checks, draft_ready}`, фраза «нужен ремонт» из словаря.
+- Предложение в вердикте от кода: `ticket: {offer, message, warning, checks, draft_ready}`, `message` — фраза «нужен ремонт» из словаря.
 - Ошибки ТОиР: `unavailable` — таймаут, 5xx, отказ соединения; `rejected` — 404, 422, не по контракту; черновик сохранён.
 - Одновременные нажатия: `asyncio.Lock` на сессию; второй ждёт и возвращает созданный `ticket_id`; уникальность заявки по сессии в БД.
 - Ключ двойной отправки — сессия + проверка + код.

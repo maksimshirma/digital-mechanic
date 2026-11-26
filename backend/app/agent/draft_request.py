@@ -1,0 +1,73 @@
+import logging
+from dataclasses import replace
+
+from app.agent.context import load_facts
+from app.agent.loop import AgentResult, Llm
+from app.agent.tools import ToolContext, ToolRegistry
+from app.llm.client import LlmUnavailable
+from app.rules.result import ScenarioResult
+
+logger = logging.getLogger(__name__)
+
+DRAFT_TOOL = "prepare_ticket_draft"
+
+
+async def ensure_draft(
+    result: AgentResult,
+    llm: Llm,
+    registry: ToolRegistry,
+    context: ToolContext,
+    texts: dict[str, str],
+) -> AgentResult:
+    """Сценарий разрешает заявку, а модель черновик не подготовила — один дозапрос.
+
+    Дозапрос — отдельный вызов вне лимита шагов, только с инструментом черновика. Не получилось —
+    вердикт помечается «черновик не готов» (`ticket.draft_ready: false`), механик пересобирает.
+    Сценарий без заявки дозапроса не вызывает. К вердикту код добавляет блок `ticket`.
+    """
+    facts = _facts(context)
+    if result.verdict is None:
+        return result
+    offer = facts.scenario is not None and facts.scenario.ticket != "none"
+    usages = list(result.usages)
+    if offer and facts.draft is None:
+        request = [*result.conversation, {"role": "user", "content": texts["agent.draft_request"]}]
+        schemas = [s for s in registry.schemas() if s["function"]["name"] == DRAFT_TOOL]
+        try:
+            reply = await llm.complete(request, schemas)
+        except LlmUnavailable:
+            logger.warning("дозапрос черновика не удался: модель недоступна")
+        else:
+            usages.append(reply.usage)
+            for call in reply.message.get("tool_calls") or []:
+                function = call.get("function", {})
+                if function.get("name") == DRAFT_TOOL:
+                    await registry.execute(DRAFT_TOOL, function.get("arguments"))
+                    break
+            facts = _facts(context)
+    block = ticket_block(facts.scenario, result.verdict, texts, offer and facts.draft is not None)
+    return replace(result, usages=usages, verdict={**result.verdict, "ticket": block})
+
+
+def ticket_block(
+    scenario: ScenarioResult | None, verdict: dict, texts: dict[str, str], draft_ready: bool
+) -> dict:
+    """Предложение заявки в вердикте: считает код, фразы и предупреждение — из словаря.
+
+    `checks` — проверки из блока агента; нужны там, где заявку предлагают с предупреждением.
+    """
+    if scenario is None or scenario.ticket == "none":
+        return {"offer": False, "warning": None, "checks": [], "draft_ready": False}
+    warning = texts.get(scenario.ticket_warning) if scenario.ticket_warning else None
+    return {
+        "offer": True,
+        "message": texts["ticket.offer"],
+        "warning": warning,
+        "checks": list(verdict["agent"]["checks"]) if warning else [],
+        "draft_ready": draft_ready,
+    }
+
+
+def _facts(context: ToolContext):
+    with context.session_factory() as db:
+        return load_facts(db, context.session_id, context.card)

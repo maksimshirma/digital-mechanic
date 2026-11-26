@@ -1,4 +1,3 @@
-import json
 import re
 from dataclasses import replace
 from typing import Literal
@@ -7,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.agent.context import SessionFacts
 from app.agent.loop import AgentResult, Llm
+from app.hooks.response import ResponseHook, cited_text, observations, step_fragments
 
 Status = Literal["green", "yellow", "red", "gray"]
 # Аномалия без ссылок допустима: в руководстве нет данных (S20), модель не уверена (S14),
@@ -16,6 +16,10 @@ NO_REFERENCE_SCENARIOS = frozenset({"S14", "S19", "S20"})
 
 class InvalidVerdict(Exception):
     """Ответ модели не годится как вердикт; текст — что исправить."""
+
+
+class HookViolation(InvalidVerdict):
+    """Вердикт нарушил хук перед ответом: ссылки вне выдачи или числа вне процитированного."""
 
 
 class Source(BaseModel):
@@ -73,19 +77,7 @@ def parse_blocks(text: str) -> AgentBlocks:
         raise InvalidVerdict(f"ответ не по схеме блоков ({fields})") from None
 
 
-def _observations(messages: list[dict]) -> list[dict]:
-    """Результаты инструментов цикла как словари; предупреждение о повторе снимается."""
-    found = []
-    for message in messages:
-        if message.get("role") != "tool":
-            continue
-        try:
-            data = json.loads(message["content"])
-        except ValueError:
-            continue
-        if isinstance(data, dict):
-            found.append(data.get("result", data) if "warning" in data else data)
-    return found
+TEXT_BLOCKS = ("observations", "hypotheses", "checks", "repair", "limitations")
 
 
 def make_verdict(
@@ -93,14 +85,21 @@ def make_verdict(
     new_messages: list[dict],
     texts: dict[str, str],
     facts: SessionFacts | None = None,
+    hook: ResponseHook | None = None,
+    fixes: list[str] | None = None,
 ) -> Verdict:
     """Вердикт из ответа модели и результатов цикла.
 
     Блок от кода берётся из результата `run_diagnostics` этого цикла, иначе из сохранённой
-    проверки сессии. Ссылки блока «источник» должны быть в результатах поиска цикла.
+    проверки сессии. Ссылки блока «источник» должны быть в результатах поиска цикла, а при
+    наличии хука числа с единицами в текстовых блоках — в процитированных фрагментах.
+
+    Нарушение хука поднимает `HookViolation`. С `fixes` (после перегенерации) нарушение
+    не поднимается, а исправляется: ссылки вне выдачи удаляются, нарушивший блок заменяется
+    на «данных недостаточно»; что исправлено, дописывается в `fixes`.
     """
-    observations = _observations(new_messages)
-    diagnostics = next((o for o in reversed(observations) if "scenario" in o), None)
+    found = observations(new_messages)
+    diagnostics = next((o for o in reversed(found) if "scenario" in o), None)
     if diagnostics is not None:
         scenario = diagnostics["scenario"]
         ml_status = (diagnostics.get("ml") or {}).get("status")
@@ -110,19 +109,27 @@ def make_verdict(
     else:
         raise InvalidVerdict("нет результата проверки: сначала вызвать run_diagnostics")
     blocks = parse_blocks(text)
-    seen = {(p["document"], p["page"]) for o in observations for p in o.get("passages", [])}
+    fragments = step_fragments(new_messages)
+    seen = {(f.document, f.page) for f in fragments}
     unknown = [s for s in blocks.sources if (s.document, s.page) not in seen]
     if unknown:
-        raise InvalidVerdict(
-            f"в sources есть документы и страницы вне результатов поиска: "
-            f"{', '.join(f'{s.document}, стр. {s.page}' for s in unknown)}"
+        listed = ", ".join(f"{s.document}, стр. {s.page}" for s in unknown)
+        if fixes is None:
+            raise HookViolation(
+                f"в sources есть документы и страницы вне результатов поиска: {listed}"
+            )
+        blocks = blocks.model_copy(
+            update={"sources": [s for s in blocks.sources if (s.document, s.page) in seen]}
         )
+        fixes.append(f"удалены ссылки не из выдачи: {listed}")
+    if hook is not None:
+        blocks = _check_numbers(blocks, fragments, texts, hook, fixes)
     if (
         ml_status == "anomaly"
         and scenario["scenario"] not in NO_REFERENCE_SCENARIOS
         and not blocks.sources
     ):
-        raise InvalidVerdict("при отклонении нужна хотя бы одна ссылка «документ, стр.» в sources")
+        raise HookViolation("при отклонении нужна хотя бы одна ссылка «документ, стр.» в sources")
     action = scenario.get("action_text") or texts.get(scenario["action"], scenario["action"])
     return Verdict(
         code=CodeBlock(
@@ -133,6 +140,29 @@ def make_verdict(
         ),
         agent=blocks,
     )
+
+
+def _check_numbers(
+    blocks: AgentBlocks,
+    fragments: list,
+    texts: dict[str, str],
+    hook: ResponseHook,
+    fixes: list[str] | None,
+) -> AgentBlocks:
+    """Числа с единицами текстовых блоков должны быть в процитированных фрагментах."""
+    cited = cited_text(fragments, {(s.document, s.page) for s in blocks.sources})
+    bad = {
+        name: missing
+        for name in TEXT_BLOCKS
+        if (missing := hook.units.missing(" ".join(getattr(blocks, name)), cited))
+    }
+    if not bad:
+        return blocks
+    listed = "; ".join(f"{name}: {', '.join(str(q) for q in qs)}" for name, qs in bad.items())
+    if fixes is None:
+        raise HookViolation(f"числа нет в процитированных фрагментах: {listed}")
+    fixes.append(f"заменены блоки с числами без подтверждения: {listed}")
+    return blocks.model_copy(update={name: [hook.insufficient] for name in bad})
 
 
 class VerdictRejected(Exception):
@@ -148,22 +178,32 @@ async def finalize_verdict(
     llm: Llm,
     texts: dict[str, str],
     facts: SessionFacts | None = None,
+    hook: ResponseHook | None = None,
 ) -> AgentResult:
     """Ответ цикла на кнопку становится вердиктом; невалидный ответ модель исправляет один раз.
 
-    Невалидный вердикт механику не отдаётся: после неудачного исправления — `VerdictRejected`.
+    Нарушение хука пишет тревогу и даёт одну перегенерацию; нарушение повторяется — оно
+    исправляется заменой (см. `make_verdict`). Невалидный вердикт механику не отдаётся:
+    после неудачного исправления — `VerdictRejected`. Документы ссылок идут в цитаты сессии.
     """
     try:
-        verdict = make_verdict(result.text, result.new_messages, texts, facts)
+        verdict = make_verdict(result.text, result.new_messages, texts, facts, hook)
     except InvalidVerdict as problem:
+        if hook is not None and isinstance(problem, HookViolation):
+            hook.alerts.hook_denied(f"Вердикт не прошёл хук: {problem}")
         repair = [
             *result.conversation,
             {"role": "user", "content": texts["agent.verdict_repair"].format(problem=problem)},
         ]
         reply = await llm.complete(repair, None)
         text = (reply.message.get("content") or "").strip()
+        fixes: list[str] = []
         try:
-            verdict = make_verdict(text, result.new_messages, texts, facts)
+            verdict = make_verdict(text, result.new_messages, texts, facts, hook, fixes)
         except InvalidVerdict:
             raise VerdictRejected(texts["agent.verdict_invalid"]) from None
+        if fixes and hook is not None:
+            hook.alerts.hook_denied("Вердикт исправлен кодом: " + "; ".join(fixes))
+    if hook is not None:
+        hook.cite([source.document for source in verdict.agent.sources])
     return replace(result, text=verdict.code.action, verdict=verdict.model_dump())

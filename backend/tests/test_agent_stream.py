@@ -22,6 +22,7 @@ from tests.agent_fixtures import (
     CAR,
     ENGINE,
     LIMITS,
+    TICKET_TEMPLATE,
     FakeSearch,
     ScriptedLlm,
     button_script,
@@ -95,6 +96,7 @@ def api(tmp_path):
     state.journal_secrets = []
     state.limits = LIMITS
     state.agent_config = AgentConfig(max_steps=6, language="ru")
+    state.ticket_template = TICKET_TEMPLATE
     state.manual_search = FakeSearch()
     state.llm = ScriptedLlm(*button_script())
     with factory() as db:
@@ -133,7 +135,10 @@ def test_button_fills_the_session_journal(api):
     kinds = [entry["kind"] for entry in entries]
     assert kinds.count("service") == 1
     assert kinds.count("step") >= 3
-    assert entries[-1]["outcome"] == "answer"
+    outcomes = [entry["outcome"] for entry in entries if entry["kind"] == "step"]
+    # Цикл закрывается ответом; дозапрос черновика после него идёт отдельным шагом «repair»
+    assert outcomes.count("answer") == 1
+    assert entries[-1]["outcome"] == "repair" and entries[-1]["price"]["step"] > 0
 
 
 def test_chat_question_goes_through_the_same_stream(api):

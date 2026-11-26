@@ -20,6 +20,8 @@ class ScenarioResult:
     ticket: TicketMode
     urgency: Urgency | None
     notify_chief: bool
+    # Ключ текста предупреждения к заявке; только при `offer_with_warning`
+    ticket_warning: str | None = None
 
     def applied(self) -> tuple[str, ...]:
         """Все сценарии проверки: модификаторы и базовый."""

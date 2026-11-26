@@ -24,14 +24,16 @@ class AgentEntry:
         button_text: str,
         build_messages: BuildMessages = plain_messages,
         finalize_button: Callable[[AgentResult], Awaitable[AgentResult]] | None = None,
+        finalize_chat: Callable[[AgentResult], Awaitable[AgentResult]] | None = None,
     ) -> None:
         self._loop = loop
         self._button_text = button_text
         self._build_messages = build_messages
         self._finalize_button = finalize_button
+        self._finalize_chat = finalize_chat
 
     async def get_result(self, history: list[Message], emit: Emit = silent_emit) -> AgentResult:
-        result = await self.ask(self._button_text, history, emit=emit)
+        result = await self._run(self._button_text, history, None, emit)
         return await self._finalize_button(result) if self._finalize_button else result
 
     async def ask(
@@ -40,6 +42,12 @@ class AgentEntry:
         history: list[Message],
         images: list[str] | None = None,
         emit: Emit = silent_emit,
+    ) -> AgentResult:
+        result = await self._run(text, history, images, emit)
+        return await self._finalize_chat(result) if self._finalize_chat else result
+
+    async def _run(
+        self, text: str, history: list[Message], images: list[str] | None, emit: Emit
     ) -> AgentResult:
         user_message = user_content(text, images)
         return await self._loop.run(self._build_messages(history, user_message), emit)

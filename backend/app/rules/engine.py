@@ -145,6 +145,14 @@ class ScenarioEngine:
         ticket = self._ticket(main, base, ordered)
         urgency = None if ticket == "none" else self._urgency(base, ordered, score)
         involved = (*ordered, base)
+        warning = next(
+            (
+                rules.scenarios[s].ticket_warning
+                for s in involved
+                if rules.scenarios[s].ticket_warning
+            ),
+            None,
+        )
         return ScenarioResult(
             scenario=main,
             base=base,
@@ -153,6 +161,7 @@ class ScenarioEngine:
             ticket=ticket,
             urgency=urgency,
             notify_chief=any(rules.scenarios[s].notify_chief for s in involved),
+            ticket_warning=warning if ticket == "offer_with_warning" else None,
         )
 
     def _transparent(self, scenario: str) -> bool:

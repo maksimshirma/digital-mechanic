@@ -39,6 +39,8 @@ class ScenarioParams(BaseModel):
     ticket: Ticket
     urgency: Urgency
     notify_chief: bool
+    # Ключ текста предупреждения к заявке в словаре; нужен сценариям `offer_with_warning`
+    ticket_warning: str | None = Field(default=None, min_length=1)
 
 
 class ScenariosConfig(BaseModel):

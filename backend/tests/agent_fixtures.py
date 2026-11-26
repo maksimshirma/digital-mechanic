@@ -3,13 +3,17 @@
 import json
 from datetime import UTC, datetime
 
+import yaml
+
 from app.adapters.assembly import Adapters
 from app.adapters.parts import StubPartsSupplier
 from app.adapters.result import Failure, FailureScenario, Ok
 from app.agent.search import Passage, UnavailableSearch
 from app.agent.tools import ToolContext
 from app.config.limits import LimitsConfig
+from app.config.loader import CONFIG_DIR
 from app.config.texts import load_texts
+from app.config.ticket_template import TicketTemplate
 from app.db.history_import import RecordedCheck
 from app.db.sessions import create_session
 from app.rules.engine import ScenarioEngine
@@ -28,6 +32,11 @@ LIMITS = LimitsConfig.model_validate(
             "cached_input_per_1m": "0.10",
         },
     }
+)
+
+# Шаблон заявки из репозитория, как в рабочей конфигурации
+TICKET_TEMPLATE = TicketTemplate.model_validate(
+    yaml.safe_load((CONFIG_DIR / "ticket-template.yaml").read_text(encoding="utf-8"))
 )
 ENGINE = ScenarioEngine(*repository_rules())
 
@@ -125,6 +134,7 @@ def make_context(factory, ml_outcome=None, post=None, search=None) -> ToolContex
         engine=ENGINE,
         search=search or UnavailableSearch(),
         texts=texts,
+        ticket_template=TICKET_TEMPLATE,
     )
 
 

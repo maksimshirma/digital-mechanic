@@ -1,12 +1,19 @@
 from collections.abc import Callable
 from datetime import date
 
+from app.agent.chat_hook import finalize_chat
 from app.agent.context import build_context, load_facts
+from app.agent.draft_request import ensure_draft
 from app.agent.entry import AgentEntry
+from app.agent.journaled_llm import JournaledLlm
 from app.agent.loop import AgentLoop, AgentResult, Llm
+from app.agent.quantities import UnitTable
 from app.agent.tools import ToolContext, build_registry
 from app.agent.verdict import finalize_verdict
 from app.config.agent import AgentConfig
+from app.db.citations import record_citations
+from app.hooks.alerts import HookAlerts, LoggedAlerts
+from app.hooks.response import ResponseHook
 from app.journal.recorder import Journal
 from app.llm.types import Message
 
@@ -24,11 +31,25 @@ def build_agent(
     config: AgentConfig,
     today: Callable[[], date] = date.today,
     journal: Journal | None = None,
+    units: UnitTable | None = None,
+    alerts: HookAlerts | None = None,
 ) -> AgentEntry:
-    """Агент одной сессии: цикл, инструменты и сборщик контекста за одним входом."""
+    """Агент одной сессии: цикл, инструменты и сборщик контекста за одним входом.
+
+    С `units` включается хук перед ответом: ссылки и числа вердикта и ответов в чате.
+    """
     registry = build_registry(tool_context)
+    # Вызовы LLM после цикла (дозапрос черновика, перегенерации) тоже идут в журнал
+    after = JournaledLlm(llm, journal) if journal is not None else llm
     loop = AgentLoop(llm, registry, config.max_steps, texts["agent.step_limit"], journal)
     prompt = system_prompt(texts, config)
+    hook = (
+        ResponseHook(
+            units, alerts or LoggedAlerts(), _citer(tool_context), texts["hook.insufficient"]
+        )
+        if units is not None
+        else None
+    )
 
     def build_messages(history: list[Message], user_message: Message) -> list[Message]:
         # Факты читаются на каждом сообщении: сценарий и черновик могли измениться
@@ -39,6 +60,20 @@ def build_agent(
     async def finalize_button(result: AgentResult) -> AgentResult:
         with tool_context.session_factory() as db:
             facts = load_facts(db, tool_context.session_id, tool_context.card)
-        return await finalize_verdict(result, llm, texts, facts)
+        result = await finalize_verdict(result, after, texts, facts, hook)
+        return await ensure_draft(result, after, registry, tool_context, texts)
 
-    return AgentEntry(loop, texts["agent.button_message"], build_messages, finalize_button)
+    async def finalize_answer(result: AgentResult) -> AgentResult:
+        return await finalize_chat(result, after, texts, hook) if hook else result
+
+    return AgentEntry(
+        loop, texts["agent.button_message"], build_messages, finalize_button, finalize_answer
+    )
+
+
+def _citer(context: ToolContext) -> Callable[[list[str]], None]:
+    def cite(titles: list[str]) -> None:
+        with context.session_factory() as db:
+            record_citations(db, context.session_id, titles)
+
+    return cite
