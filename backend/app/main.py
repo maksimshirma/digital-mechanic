@@ -1,5 +1,9 @@
 from fastapi import APIRouter, FastAPI
 
+from app.logging_setup import add_request_logging, configure_logging
+
+configure_logging()
+
 api = APIRouter(prefix="/api")
 
 
@@ -10,3 +14,4 @@ def health() -> dict[str, str]:
 
 app = FastAPI(title="Цифровой механик")
 app.include_router(api)
+add_request_logging(app)
