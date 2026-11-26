@@ -1,0 +1,77 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.base import utcnow
+from app.db.models import Check, DiagnosticSession
+from app.db.sessions import require_active
+
+CHECK_FAILED = "check_failed"
+# Сценарий S19: код неисправности не подходит к двигателю ТС, вывода нет
+NO_CONCLUSION_SCENARIO = "S19"
+
+
+class MLResponse(BaseModel):
+    """Минимум контракта Mock ML; остальные поля хранятся как есть."""
+
+    model_config = ConfigDict(extra="allow")
+
+    vehicle_id: str
+    session_id: str
+    status: Literal["normal", "anomaly", "check_failed"]
+
+
+class InvalidMLResponse(ValueError):
+    """Ответ не по контракту ML или от другого ТС: проверкой не становится."""
+
+
+def add_check(
+    db: Session, session: DiagnosticSession, ml_response: dict, scenario: str | None
+) -> Check:
+    """Добавляет проверку в активную сессию; время — момент ответа ML (сейчас).
+
+    Сбои ML (404, 422, таймаут, 5xx) — не ответ по контракту и проверкой не становятся:
+    их фиксирует журнал, сессия остаётся как есть.
+    """
+    require_active(session)
+    try:
+        response = MLResponse.model_validate(ml_response)
+    except ValidationError as error:
+        raise InvalidMLResponse(f"ответ не по контракту ML: {error.error_count()} ошибок") from None
+    if response.vehicle_id != session.vehicle_id:
+        raise InvalidMLResponse(
+            f"ответ по ТС {response.vehicle_id}, "
+            f"а сессия {session.public_id} по {session.vehicle_id}"
+        )
+    check = Check(
+        session_id=session.id,
+        ml_session_id=response.session_id,
+        ml_response=ml_response,
+        scenario=scenario,
+        checked_at=utcnow(),
+    )
+    db.add(check)
+    db.commit()
+    return check
+
+
+def is_valid(check: Check) -> bool:
+    """Валидна любая проверка, кроме `check_failed` и S19; S14 валидна, но не дефект.
+
+    Вычисляется при чтении, отдельным флагом не хранится.
+    """
+    return (
+        check.ml_response.get("status") != CHECK_FAILED and check.scenario != NO_CONCLUSION_SCENARIO
+    )
+
+
+def last_valid_check(db: Session, session: DiagnosticSession) -> Check | None:
+    """Проверка, по которой строятся вердикт и заявка."""
+    checks = db.scalars(
+        select(Check)
+        .where(Check.session_id == session.id)
+        .order_by(Check.checked_at.desc(), Check.id.desc())
+    )
+    return next((check for check in checks if is_valid(check)), None)
