@@ -15,11 +15,15 @@ from app.config.agent import AgentConfig
 from app.config.errors import ConfigError, exit_with
 from app.config.external_services import ExternalServices
 from app.config.fleet_groups import FleetGroupsConfig
+from app.config.limits import LimitsConfig
 from app.config.loader import load_config
 from app.config.manuals import ManualsConfig, RagConfig, check_manual_models
 from app.config.scenarios import ScenariosConfig
 from app.db.bootstrap import prepare_database
 from app.db.history_import import import_history, load_vehicles
+from app.journal.api import router as journal_router
+from app.journal.cost_api import router as cost_router
+from app.journal.sanitize import secrets_from_settings
 from app.library.api import router as library_router
 from app.library.files import router as files_router
 from app.library.service import DocumentLibrary
@@ -76,6 +80,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.demo = DemoMode(session_factory, config.settings.demo_mode, registry)
     app.state.texts = config.texts
+    app.state.journal_secrets = secrets_from_settings(config.settings)
+    app.state.limits = config.file("limits.yaml", LimitsConfig)
     app.state.agent_config = config.file("agent.yaml", AgentConfig)
     app.state.llm, llm_http = build_llm_client(config.settings, config.texts)
     dirs = DataDirs()
@@ -100,6 +106,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Цифровой механик", lifespan=lifespan)
 api.include_router(agent_router)
+api.include_router(journal_router)
+api.include_router(cost_router)
 api.include_router(library_router)
 api.include_router(files_router)
 app.include_router(api)

@@ -14,12 +14,14 @@ from app.config.agent import AgentConfig
 from app.config.texts import load_texts
 from app.db.bootstrap import prepare_database
 from app.db.models import Check, DiagnosticSession, SessionStatus
+from app.db.search import get_journal, parse_session_id
 from app.db.sessions import complete_session, create_session
 from app.llm.client import LlmUnavailable
 from app.llm.types import LlmError
 from tests.agent_fixtures import (
     CAR,
     ENGINE,
+    LIMITS,
     FakeSearch,
     ScriptedLlm,
     button_script,
@@ -90,6 +92,8 @@ def api(tmp_path):
     state.adapters = make_adapters()
     state.scenario_engine = ENGINE
     state.texts = TEXTS
+    state.journal_secrets = []
+    state.limits = LIMITS
     state.agent_config = AgentConfig(max_steps=6, language="ru")
     state.manual_search = FakeSearch()
     state.llm = ScriptedLlm(*button_script())
@@ -117,6 +121,19 @@ def test_button_streams_statuses_then_text(api):
     assert got[5][1]["verdict"]["code"]["scenario"] == "S11"
     with factory() as db:
         assert db.scalar(select(Check)) is not None
+
+
+def test_button_fills_the_session_journal(api):
+    client, _, factory, session_id = api
+
+    client.post(f"/api/sessions/{session_id}/agent/stream", json={"kind": "button"})
+
+    with factory() as db:
+        entries = [step.content for step in get_journal(db, parse_session_id(session_id))]
+    kinds = [entry["kind"] for entry in entries]
+    assert kinds.count("service") == 1
+    assert kinds.count("step") >= 3
+    assert entries[-1]["outcome"] == "answer"
 
 
 def test_chat_question_goes_through_the_same_stream(api):

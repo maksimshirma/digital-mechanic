@@ -8,6 +8,7 @@ from app.adapters.parts import StubPartsSupplier
 from app.adapters.result import Failure, FailureScenario, Ok
 from app.agent.search import Passage, UnavailableSearch
 from app.agent.tools import ToolContext
+from app.config.limits import LimitsConfig
 from app.config.texts import load_texts
 from app.db.history_import import RecordedCheck
 from app.db.sessions import create_session
@@ -15,6 +16,19 @@ from app.rules.engine import ScenarioEngine
 from tests.rules_fixtures import DIESEL_236, repository_rules
 
 CAR = DIESEL_236.vehicle_id
+LIMITS = LimitsConfig.model_validate(
+    {
+        "period": "day",
+        "timezone": "Europe/Moscow",
+        "ml_call_price": "0.01",
+        "warning_share": "0.8",
+        "llm_price": {
+            "input_per_1m": "1.00",
+            "output_per_1m": "5.00",
+            "cached_input_per_1m": "0.10",
+        },
+    }
+)
 ENGINE = ScenarioEngine(*repository_rules())
 
 
