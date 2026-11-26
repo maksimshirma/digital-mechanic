@@ -198,7 +198,7 @@
         "README описывает профиль tunnel: адрес в логах cloudflared, ссылкой не делиться до появления кодов доступа",
         "README описывает запуск без Docker: бэкенд через uv run, фронт через npm run dev, моки через uvicorn из MOCK_DIR"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T10"
       ]
