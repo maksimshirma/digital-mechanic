@@ -6,7 +6,7 @@ from pathlib import Path
 _tmp = Path(tempfile.mkdtemp(prefix="dm-test-"))
 (_tmp / "mock").mkdir()
 (_tmp / "manuals").mkdir()
-(_tmp / "vehicles.json").write_text("[]", encoding="utf-8")
+(_tmp / "vehicles.json").write_text('{"vehicles": []}', encoding="utf-8")
 
 VALID_ENV = {
     "MOCK_DIR": str(_tmp / "mock"),

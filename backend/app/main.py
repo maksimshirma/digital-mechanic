@@ -6,10 +6,12 @@ from fastapi import APIRouter, FastAPI
 from app.config.errors import ConfigError, exit_with
 from app.config.loader import load_config
 from app.db.bootstrap import prepare_database
+from app.db.history_import import import_history, load_vehicles
 from app.logging_setup import add_request_logging, configure_logging
 
 try:
     config = load_config()
+    vehicles = load_vehicles(config.settings.vehicles_path)
 except ConfigError as error:
     exit_with(error)
 
@@ -28,6 +30,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine, session_factory = prepare_database(
         config.settings.database_url, config.settings.subscription_limit_usd
     )
+    import_history(session_factory, vehicles)
     app.state.session_factory = session_factory
     yield
     engine.dispose()
