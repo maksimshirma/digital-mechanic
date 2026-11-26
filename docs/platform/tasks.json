@@ -183,7 +183,7 @@
         "На чистой машине (git и Docker) cp .env.example .env && docker compose up поднимает 4 сервиса; фронт открывается с телефона в локальной сети",
         "С профилем tunnel страница открывается с телефона по HTTPS, PWA ставится и запускается с иконки"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T9"
       ]

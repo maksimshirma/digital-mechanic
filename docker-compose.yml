@@ -1,0 +1,82 @@
+# Запуск: cp .env.example .env && docker compose up
+# HTTPS для телефона: docker compose --profile tunnel up
+name: digital-mechanic
+
+x-mock: &mock
+  build:
+    context: docker
+    dockerfile: mock.Dockerfile
+    additional_contexts:
+      mock: ${MOCK_DIR:?MOCK_DIR не задан в .env}
+  image: digital-mechanic-mock
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 10
+
+services:
+  mock-ml:
+    <<: *mock
+    command: ["uvicorn", "mock_ml.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+
+  mock-toir:
+    <<: *mock
+    command: ["uvicorn", "mock_toir.app:app", "--host", "0.0.0.0", "--port", "8002"]
+    ports:
+      - "127.0.0.1:8002:8002"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    env_file: .env
+    # .env хранит значения для локального запуска; в compose — имена сервисов и пути в контейнере
+    environment:
+      MOCK_DIR: /mock
+      MOCK_ML_URL: http://mock-ml:8001
+      MOCK_TOIR_URL: http://mock-toir:8002
+      VEHICLES_PATH: /mock/data/vehicles.json
+      MANUALS_SOURCE_DIR: /mock/руководства
+    volumes:
+      - ${MOCK_DIR}:/mock:ro
+      - ./config:/app/config:ro
+      - ./data:/app/data
+    # Наружу не публикуется: доступ через nginx по /api
+    depends_on:
+      mock-ml:
+        condition: service_healthy
+      mock-toir:
+        condition: service_healthy
+    # Без автоперезапуска: ошибка конфигурации остаётся видна в логах
+    restart: "no"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      - "0.0.0.0:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: ["tunnel"]
+    # Адрес https://<...>.trycloudflare.com — в логах: docker compose logs cloudflared
+    command: ["tunnel", "--no-autoupdate", "--url", "http://frontend:80"]
+    depends_on:
+      - frontend
