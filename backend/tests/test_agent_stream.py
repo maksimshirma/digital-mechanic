@@ -29,6 +29,7 @@ from tests.agent_fixtures import (
     make_adapters,
     say,
 )
+from tests.spend_fixtures import make_ledger
 
 TEXTS, _ = load_texts()
 INTERRUPTED = TEXTS["agent.stream_interrupted"]
@@ -99,6 +100,7 @@ def api(tmp_path):
     state.ticket_template = TICKET_TEMPLATE
     state.manual_search = FakeSearch()
     state.llm = ScriptedLlm(*button_script())
+    state.ledger = make_ledger(factory)
     with factory() as db:
         session_id = create_session(db, CAR).public_id
     yield TestClient(app), state, factory, session_id

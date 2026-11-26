@@ -35,6 +35,7 @@ from tests.agent_fixtures import (
     say,
     tool_call,
 )
+from tests.spend_fixtures import make_ledger
 from tests.test_ticket_send import FakeToir
 
 TEXTS, _ = load_texts()
@@ -72,6 +73,7 @@ def env(tmp_path):
     state.unit_table = UNITS
     state.journal_secrets = []
     state.limits = LIMITS
+    state.ledger = make_ledger(factory)
     state.manual_search = FakeSearch([Passage("ЯМЗ-236М2", 12, FRAGMENT)])
     state.adapters = replace(make_adapters(), toir=FakeToir(Ok("TKT-0001")))
     with factory() as db:

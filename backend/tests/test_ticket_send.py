@@ -28,6 +28,7 @@ from app.db.tickets import get_draft, save_draft
 from app.tickets.api import router
 from tests.agent_fixtures import CAR, LIMITS, TICKET_TEMPLATE, make_adapters
 from tests.rules_fixtures import stored
+from tests.spend_fixtures import make_ledger
 
 TEXTS, _ = load_texts()
 OFFER = replace(stored("S11"), ticket="offer", urgency="medium")
@@ -310,6 +311,7 @@ def test_chat_yes_is_not_a_confirmation(env):
     toir = use_toir(app, FakeToir())
     app.state.scenario_engine = RULES_ENGINE
     app.state.agent_config = AgentConfig(max_steps=6, language="ru")
+    app.state.ledger = make_ledger(factory)
     app.state.manual_search = FakeSearch()
     app.state.llm = ScriptedLlm(say("Подтвердите кнопкой в приложении."))
     draft_state(factory, sid, confirmations=0)

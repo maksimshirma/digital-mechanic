@@ -2,8 +2,12 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 
+from app.access.api import router as auth_router
+from app.access.guard import require_access
+from app.access.limiter import LoginLimiter
+from app.access.tokens import AccessCodes
 from app.adapters.assembly import build_adapters
 from app.adapters.demo import DemoMode
 from app.adapters.ml import HttpMlAdapter
@@ -37,6 +41,8 @@ from app.rag.starter import DataDirs
 from app.rag.store import NumpyBm25Store
 from app.rules.backfill import fill_scenarios
 from app.rules.engine import ScenarioEngine
+from app.spend.api import router as spend_router
+from app.spend.ledger import SpendLedger
 from app.tickets.api import router as tickets_router
 
 try:
@@ -86,6 +92,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.texts = config.texts
     app.state.journal_secrets = secrets_from_settings(config.settings)
     app.state.limits = config.file("limits.yaml", LimitsConfig)
+    app.state.ledger = SpendLedger(session_factory, app.state.limits)
     app.state.agent_config = config.file("agent.yaml", AgentConfig)
     app.state.ticket_template = config.file("ticket-template.yaml", TicketTemplate)
     app.state.unit_table = UnitTable(config.file("units.yaml", UnitsConfig))
@@ -111,11 +118,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Цифровой механик", lifespan=lifespan)
-api.include_router(agent_router)
-api.include_router(journal_router)
-api.include_router(cost_router)
-api.include_router(tickets_router)
-api.include_router(library_router)
-api.include_router(files_router)
+app.state.access = AccessCodes(
+    config.settings.access_code.get_secret_value(),
+    config.settings.chief_access_code.get_secret_value(),
+)
+app.state.login_limiter = LoginLimiter()
+# Без cookie открыты только health и вход/выход; всё остальное — за проверкой доступа
+api.include_router(auth_router)
+protected = APIRouter(dependencies=[Depends(require_access)])
+protected.include_router(agent_router)
+protected.include_router(journal_router)
+protected.include_router(cost_router)
+protected.include_router(tickets_router)
+protected.include_router(library_router)
+protected.include_router(files_router)
+protected.include_router(spend_router)
+api.include_router(protected)
 app.include_router(api)
 add_request_logging(app)
