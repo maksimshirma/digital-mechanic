@@ -1,0 +1,27 @@
+docs/digital-mechanic
+docs/requirements.md
+
+# окружение и секреты
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# данные, которые собираются при запуске
+data/manuals/
+data/index/
+data/uploads/
+*.db
+*.sqlite
+
+# ОС и редакторы
+.DS_Store
+.idea/
+.vscode/
