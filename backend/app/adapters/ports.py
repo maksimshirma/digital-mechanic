@@ -1,21 +1,8 @@
 from typing import Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict
-
 from app.adapters.result import Result
+from app.adapters.vehicles import VehicleCard
 from app.db.history_import import RecordedCheck
-
-
-class VehicleCard(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    vehicle_id: str
-    garage_no: str
-    make: str
-    model: str | None
-    vehicle_type: str
-    engine_model: str
-    fuel: str
 
 
 @runtime_checkable

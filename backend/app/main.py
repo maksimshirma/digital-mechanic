@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
+from app.adapters.registry import JsonVehicleRegistry
 from app.config.errors import ConfigError, exit_with
 from app.config.loader import load_config
 from app.db.bootstrap import prepare_database
@@ -32,6 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     import_history(session_factory, vehicles)
     app.state.session_factory = session_factory
+    app.state.registry = JsonVehicleRegistry(vehicles)
     yield
     engine.dispose()
 

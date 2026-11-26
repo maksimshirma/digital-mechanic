@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.adapters.vehicles import VehicleCard
 from app.config.errors import ConfigError, format_validation_error
 from app.db.bootstrap import DEFAULT_SUBSCRIBER_ID
 from app.db.models import Check, DiagnosticSession, SessionSource, SessionStatus
@@ -38,23 +39,53 @@ class RecordedVehicle(BaseModel):
     sessions: list[RecordedCheck]
 
 
+class VehicleEntry(VehicleCard, RecordedVehicle):
+    """Запись `vehicles.json`: карточка ТС и его записанные проверки."""
+
+
 class VehiclesFile(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    vehicles: list[RecordedVehicle]
+    vehicles: list[VehicleEntry]
 
 
-def load_vehicles(path: Path) -> list[RecordedVehicle]:
-    """Читает vehicles.json; ошибка — ConfigError с файлом и полем."""
+def _duplicates(source: str, vehicles: list[VehicleEntry]) -> list[str]:
+    lines: list[str] = []
+    seen_vehicles: set[str] = set()
+    for index, vehicle in enumerate(vehicles):
+        if vehicle.vehicle_id in seen_vehicles:
+            lines.append(f"{source}: vehicles.{index}.vehicle_id — повтор «{vehicle.vehicle_id}»")
+        seen_vehicles.add(vehicle.vehicle_id)
+        seen_checks: set[str] = set()
+        for position, recorded in enumerate(vehicle.sessions):
+            if recorded.session_id in seen_checks:
+                lines.append(
+                    f"{source}: vehicles.{index}.sessions.{position}.session_id"
+                    f" — повтор «{recorded.session_id}» у ТС {vehicle.vehicle_id}"
+                )
+            seen_checks.add(recorded.session_id)
+    return lines
+
+
+def load_vehicles(path: Path) -> list[VehicleEntry]:
+    """Читает vehicles.json; ошибка (схема, повтор id) — ConfigError с файлом и полем.
+
+    Проверки каждого ТС отсортированы по `checked_at`.
+    """
     source = path.name
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ConfigError([f"{source}: не удалось прочитать — {error}"]) from None
     try:
-        return VehiclesFile.model_validate(raw).vehicles
+        vehicles = VehiclesFile.model_validate(raw).vehicles
     except ValidationError as error:
         raise ConfigError(list(format_validation_error(source, error))) from None
+    if lines := _duplicates(source, vehicles):
+        raise ConfigError(lines)
+    for vehicle in vehicles:
+        vehicle.sessions.sort(key=lambda recorded: recorded.checked_at)
+    return vehicles
 
 
 def _already_imported(session: Session) -> bool:

@@ -30,6 +30,20 @@ def recorded(session_id: str, checked_at: str, status: str = "normal", **extra) 
     }
 
 
+def entry(vehicle_id: str, sessions: list[dict] | None = None, **extra) -> dict:
+    return {
+        "vehicle_id": vehicle_id,
+        "garage_no": "Г-101",
+        "make": "МАЗ",
+        "model": "МАЗ-5337",
+        "vehicle_type": "грузовой автомобиль",
+        "engine_model": "ЯМЗ-236М2",
+        "fuel": "дизель",
+        "sessions": sessions or [],
+        **extra,
+    }
+
+
 def write_vehicles(path: Path, vehicles: list[dict]) -> Path:
     path.write_text(json.dumps({"vehicles": vehicles}, ensure_ascii=False), encoding="utf-8")
     return path
@@ -47,9 +61,9 @@ def vehicles(tmp_path):
     path = write_vehicles(
         tmp_path / "vehicles.json",
         [
-            {
-                "vehicle_id": "M333YK47",
-                "sessions": [
+            entry(
+                "M333YK47",
+                [
                     # Намеренно не по порядку: последняя определяется по checked_at
                     recorded("S-0006", "2026-11-19T14:50:00+03:00"),
                     recorded("S-0004", "2026-10-08T07:20:00+03:00"),
@@ -60,11 +74,8 @@ def vehicles(tmp_path):
                         anomaly_type="F08",
                     ),
                 ],
-            },
-            {
-                "vehicle_id": "P456AT178",
-                "sessions": [recorded("S-0001", "2026-10-17T17:20:00+03:00")],
-            },
+            ),
+            entry("P456AT178", [recorded("S-0001", "2026-10-17T17:20:00+03:00")]),
         ],
     )
     return load_vehicles(path)
@@ -143,10 +154,10 @@ def test_missing_field_is_reported_with_file_and_field(tmp_path):
     path = write_vehicles(
         tmp_path / "vehicles.json",
         [
-            {
-                "vehicle_id": "A",
-                "sessions": [{"session_id": "S-1", "checked_at": "2026-10-08T07:20:00+03:00"}],
-            }
+            entry(
+                "A",
+                [{"session_id": "S-1", "checked_at": "2026-10-08T07:20:00+03:00"}],
+            )
         ],
     )
 
@@ -159,7 +170,7 @@ def test_missing_field_is_reported_with_file_and_field(tmp_path):
 def test_time_without_timezone_is_rejected(tmp_path):
     path = write_vehicles(
         tmp_path / "vehicles.json",
-        [{"vehicle_id": "A", "sessions": [recorded("S-1", "2026-10-08T07:20:00")]}],
+        [entry("A", [recorded("S-1", "2026-10-08T07:20:00")])],
     )
 
     with pytest.raises(ConfigError) as error:
