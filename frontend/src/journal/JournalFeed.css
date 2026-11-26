@@ -1,0 +1,51 @@
+.journal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journal__entry {
+  padding: 8px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.journal__entry--alert {
+  border-color: #b3261e;
+  background: #fdecea;
+  color: #6b1511;
+}
+
+.journal__meta,
+.journal__text,
+.journal__error {
+  margin: 0 0 4px;
+}
+
+.journal__meta {
+  font-size: 0.875rem;
+}
+
+.journal__error {
+  color: #b3261e;
+}
+
+.journal__call pre {
+  margin: 4px 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.journal__retry {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+}
