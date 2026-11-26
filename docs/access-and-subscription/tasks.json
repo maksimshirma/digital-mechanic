@@ -1,0 +1,148 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Вход и выход",
+      "slice": "001-access.md",
+      "goal": "POST /api/auth/login, POST /api/auth/logout и GET /api/auth/me; cookie с ролью, подписанная HMAC, без хранения на сервере.",
+      "criteria": [
+        "POST /api/auth/login {code} с верным кодом отвечает 204 и ставит cookie HttpOnly, Secure на 7 дней; роль mechanic или chief по совпавшему коду",
+        "Cookie содержит {role, issued_at} с HMAC; ключ — хэш от ACCESS_CODE и CHIEF_ACCESS_CODE",
+        "После смены любого кода и перезапуска старая cookie даёт 401",
+        "POST /api/auth/logout отвечает 204 и стирает cookie; после выхода запросы отвечают 401",
+        "GET /api/auth/me отдаёт {role}",
+        "Одинаковые ACCESS_CODE и CHIEF_ACCESS_CODE останавливают старт с ошибкой конфигурации",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T2",
+      "title": "Проверка доступа",
+      "slice": "001-access.md",
+      "goal": "Проверка cookie и роли на всех путях /api.",
+      "criteria": [
+        "Без cookie или с битой cookie любой путь /api, кроме входа, выхода и /api/health, отвечает 401",
+        "Запись в библиотеку (загрузка, архив, удаление) с ролью mechanic отвечает 403, с ролью chief — как раньше",
+        "Чтение документов и PDF по ссылкам доступно роли mechanic",
+        "Ввод CHIEF_ACCESS_CODE с cookie mechanic поднимает роль до chief без выхода",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T1"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Ограничение перебора",
+      "slice": "001-access.md",
+      "goal": "Пауза после 5 неверных попыток входа с одного IP за минуту.",
+      "criteria": [
+        "Шестая неверная попытка за скользящую минуту с одного IP отвечает 429 с Retry-After без проверки кода",
+        "IP — первый адрес X-Forwarded-For, без заголовка — адрес соединения",
+        "Счётчик в памяти процесса; удачный вход его не сбрасывает",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T1"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Конфигурация лимитов",
+      "slice": "002-spend-ledger.md",
+      "goal": "Файл config/limits.yaml со стартовыми значениями и строгая схема в SCHEMAS.",
+      "criteria": [
+        "config/limits.yaml: period day (допустимо day | month), timezone Europe/Moscow, ml_call_price 0.01, warning_share 0.8, прайс LLM за 1M токенов входа, выхода и чтения из кэша",
+        "Файл зарегистрирован в SCHEMAS; бэкенд стартует со стартовыми значениями",
+        "Неизвестный ключ, неверный период или часовой пояс останавливает бэкенд с сообщением: файл и поле",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T5",
+      "title": "Учёт платных вызовов",
+      "slice": "002-spend-ledger.md",
+      "goal": "Таблица записей учёта подписчика (миграция 0004) и обёртки над клиентом LLM и адаптером ML, которые пишут запись на каждый платный вызов.",
+      "criteria": [
+        "Запись: время, вид (LLM агента, ML, госномер), цена, сессия, если есть",
+        "Каждый вызов LLM даёт запись; цена из usage.cost, без неё — по прайсу limits.yaml",
+        "Распознавание госномера даёт запись без сессии",
+        "Вызов ML с ответом 200, включая check_failed, даёт запись по ml_call_price; таймаут и 5xx записи не дают",
+        "Каждая попытка повтора ML с ответом — отдельная запись",
+        "Миграция применяется на базе, созданной до неё",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T4"
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "Расход за период и API",
+      "slice": "002-spend-ledger.md",
+      "goal": "Границы периода, расход как сумма записей, число циклов и GET /api/subscription/usage.",
+      "criteria": [
+        "Расход за период — сумма записей с начала текущего периода при каждом чтении, без хранимого счётчика",
+        "day — с 00:00 по timezone; month — с 00:00 1-го числа; запись до 00:00 в новый день не входит",
+        "Смена period на month меняет границы без правки кода",
+        "cycles — диагностические сессии периода с расходом",
+        "GET /api/subscription/usage отдаёт spent_usd, limit_usd, share, warning (share ≥ warning_share), cycles, period_start, period_end",
+        "С ролью mechanic путь отвечает 403",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T5",
+        "T2"
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "Сверка с журналом",
+      "slice": "002-spend-ledger.md",
+      "goal": "Цены записей учёта совпадают с ценами шагов журнала; выполняется после журнала шагов из logging-and-cost.",
+      "criteria": [
+        "Цены записей учёта совпадают с ценами шагов журнала той же сессии",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T5"
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "Отсечка по лимиту",
+      "slice": "003-limit-cutoff.md",
+      "goal": "Проверка лимита на входе обращения к агенту и распознавания госномера; ответ S44 без вызова ML и LLM.",
+      "criteria": [
+        "Лимит исчерпан при расходе ≥ лимита",
+        "При исчерпанном лимите кнопка и вопрос в чате не вызывают ML и LLM; поток SSE отдаёт событие со сценарием S44 и текстом scenario.S44.action без HTTP-ошибки",
+        "Обращение, начатое до лимита, доходит до конца; следующее получает S44",
+        "При исчерпанном лимите /api/plate/recognize отвечает 200, status choose_from_list, reason limit_exceeded; LLM не вызывается",
+        "Сессия остаётся active, черновик сохраняется",
+        "При исчерпанном лимите история ТС и пути главного механика отвечают 200",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T6"
+      ]
+    }
+  ]
+}
