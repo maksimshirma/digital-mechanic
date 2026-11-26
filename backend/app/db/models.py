@@ -136,3 +136,12 @@ class StubProgress(Base):
 
     vehicle_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     last_check_played: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AppFlag(Base):
+    """Переключатели приложения, которые меняются на ходу (демо-режим)."""
+
+    __tablename__ = "app_flags"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[bool] = mapped_column(Boolean, default=False)

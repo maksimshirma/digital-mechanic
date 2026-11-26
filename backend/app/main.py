@@ -1,9 +1,17 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import APIRouter, FastAPI
 
+from app.adapters.assembly import build_adapters
+from app.adapters.demo import DemoMode
+from app.adapters.ml import HttpMlAdapter
+from app.adapters.post import DbPostStation
+from app.adapters.registry import JsonVehicleRegistry
+from app.adapters.toir import HttpToirAdapter
 from app.config.errors import ConfigError, exit_with
+from app.config.external_services import ExternalServices
 from app.config.loader import load_config
 from app.db.bootstrap import prepare_database
 from app.db.history_import import import_history, load_vehicles
@@ -12,6 +20,7 @@ from app.logging_setup import add_request_logging, configure_logging
 try:
     config = load_config()
     vehicles = load_vehicles(config.settings.vehicles_path)
+    services = config.file("external-services.yaml", ExternalServices)
 except ConfigError as error:
     exit_with(error)
 
@@ -32,7 +41,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     import_history(session_factory, vehicles)
     app.state.session_factory = session_factory
+    registry = JsonVehicleRegistry(vehicles)
+    ml = HttpMlAdapter(httpx.AsyncClient(base_url=str(config.settings.mock_ml_url)), services.ml)
+    toir = HttpToirAdapter(
+        httpx.AsyncClient(base_url=str(config.settings.mock_toir_url)), services.toir
+    )
+    app.state.adapters = build_adapters(
+        ml=ml, toir=toir, registry=registry, post=DbPostStation(session_factory, registry)
+    )
+    app.state.demo = DemoMode(session_factory, config.settings.demo_mode, registry)
     yield
+    await ml.aclose()
+    await toir.aclose()
     engine.dispose()
 
 
