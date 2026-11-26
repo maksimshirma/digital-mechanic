@@ -15,6 +15,9 @@ from app.db.migrate import alembic_config, upgrade_to_head
 from app.db.models import (
     Check,
     DiagnosticSession,
+    Document,
+    DocumentCitation,
+    DocumentStatus,
     Draft,
     EndReason,
     Photo,
@@ -36,6 +39,8 @@ EXPECTED_TABLES = {
     "tickets",
     "photos",
     "stub_progress",
+    "documents",
+    "document_citations",
 }
 
 
@@ -206,3 +211,26 @@ def test_stub_progress_flag_defaults_to_not_played(db):
 
 def test_subscriber_limit_round_trips(db):
     assert db.get(Subscriber, "default").limit_usd == Decimal("1.000000")
+
+
+def test_document_and_citation_roundtrip(db):
+    session = new_session(db)
+    db.add(
+        Document(
+            id="d1",
+            title="ЯМЗ-236М2 РЭ",
+            file_path="manuals/a.pdf",
+            engine_models=["ЯМЗ-236М2"],
+            file_hash="abc",
+        )
+    )
+    db.flush()
+    db.add(DocumentCitation(document_id="d1", session_id=session.id))
+    db.commit()
+    stored = db.get(Document, "d1")
+    assert stored.status is DocumentStatus.PROCESSING
+    assert stored.archived is False and stored.is_starter is False
+    assert stored.engine_models == ["ЯМЗ-236М2"]
+    db.add(DocumentCitation(document_id="d1", session_id=session.id))
+    with pytest.raises(IntegrityError):
+        db.commit()

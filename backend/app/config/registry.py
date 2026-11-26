@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.config.external_services import ExternalServices
 from app.config.fleet_groups import FleetGroupsConfig
+from app.config.manuals import ManualsConfig, RagConfig
 from app.config.rules_checks import check_rules
 from app.config.scenarios import ScenariosConfig
 
@@ -13,6 +14,8 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "external-services.yaml": ExternalServices,
     "scenarios.yaml": ScenariosConfig,
     "fleet-groups.yaml": FleetGroupsConfig,
+    "manuals.yaml": ManualsConfig,
+    "rag.yaml": RagConfig,
 }
 
 # Проверки между файлами и словарём текстов: (файлы, тексты) -> строки ошибок «файл: поле — …»

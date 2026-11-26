@@ -31,6 +31,11 @@ class PhotoKind(enum.StrEnum):
     CHAT = "chat"
 
 
+class DocumentStatus(enum.StrEnum):
+    PROCESSING = "processing"
+    READY = "ready"
+
+
 def _enum(enum_class: type[enum.StrEnum]) -> Enum:
     # Строка с CHECK, а не нативный enum СУБД: одинаково в SQLite и PostgreSQL
     return Enum(
@@ -147,3 +152,39 @@ class AppFlag(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Document(Base):
+    """Руководство в библиотеке. Упавшая индексация записи не оставляет."""
+
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Название или обозначение: одно поле, по нему ищутся дубли
+    title: Mapped[str] = mapped_column(String(256))
+    # Путь к PDF от папки данных приложения (`manuals/…` или `uploads/documents/…`)
+    file_path: Mapped[str] = mapped_column(String(512))
+    engine_models: Mapped[list[str]] = mapped_column(JSON)
+    file_hash: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[DocumentStatus] = mapped_column(
+        _enum(DocumentStatus), default=DocumentStatus.PROCESSING
+    )
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_starter: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class DocumentCitation(Base):
+    """Документ процитирован в сессии (ответ агента или заявка): по ней он не удаляется."""
+
+    __tablename__ = "document_citations"
+    __table_args__ = (
+        UniqueConstraint(
+            "document_id", "session_id", name="uq_document_citations_document_id_session_id"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), index=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

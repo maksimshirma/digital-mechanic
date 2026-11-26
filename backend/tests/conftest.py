@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -6,7 +7,23 @@ from pathlib import Path
 _tmp = Path(tempfile.mkdtemp(prefix="dm-test-"))
 (_tmp / "mock").mkdir()
 (_tmp / "manuals").mkdir()
-(_tmp / "vehicles.json").write_text('{"vehicles": []}', encoding="utf-8")
+# По ТС на каждую модель двигателя из config/manuals.yaml: иначе старт не пройдёт проверку
+_FLEET = [
+    {
+        "vehicle_id": f"V{index}",
+        "garage_no": f"Г-{index}",
+        "make": "Тест",
+        "model": None,
+        "vehicle_type": "грузовой автомобиль",
+        "engine_model": engine,
+        "fuel": "дизель",
+        "sessions": [],
+    }
+    for index, engine in enumerate(
+        ["ЯМЗ-236М2", "ЯМЗ-536", "ЗМЗ-40904.10", "ЗМЗ-40905.10", "ЗМЗ-5234.10"], start=1
+    )
+]
+(_tmp / "vehicles.json").write_text(json.dumps({"vehicles": _FLEET}), encoding="utf-8")
 
 VALID_ENV = {
     "MOCK_DIR": str(_tmp / "mock"),
