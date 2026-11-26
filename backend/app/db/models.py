@@ -81,7 +81,9 @@ class Check(Base):
     # session_id из контракта ML (`S-0005`); выдаёт пост, не наш id сессии
     ml_session_id: Mapped[str] = mapped_column(String(32), index=True)
     ml_response: Mapped[dict] = mapped_column(JSON)
+    # Главный сценарий колонкой — для поиска и валидности; полный результат движка — JSON
     scenario: Mapped[str | None] = mapped_column(String(8), default=None)
+    scenario_result: Mapped[dict | None] = mapped_column(JSON, default=None)
     checked_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

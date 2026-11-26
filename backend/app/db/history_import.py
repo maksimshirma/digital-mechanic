@@ -1,5 +1,4 @@
 import json
-from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
@@ -10,14 +9,6 @@ from app.adapters.vehicles import VehicleCard
 from app.config.errors import ConfigError, format_validation_error
 from app.db.bootstrap import DEFAULT_SUBSCRIBER_ID
 from app.db.models import Check, DiagnosticSession, SessionSource, SessionStatus
-
-# (ответ ML проверки, ответы ML прошлых проверок этого ТС по порядку) -> сценарий или None
-ScenarioFn = Callable[[dict, list[dict]], str | None]
-
-
-def no_scenario(check: dict, history: list[dict]) -> str | None:
-    """Пока движка сценариев нет, импортированные проверки идут без сценария."""
-    return None
 
 
 class RecordedCheck(BaseModel):
@@ -100,12 +91,12 @@ def _already_imported(session: Session) -> bool:
 def import_history(
     factory: sessionmaker[Session],
     vehicles: list[RecordedVehicle],
-    scenario_for: ScenarioFn = no_scenario,
 ) -> int:
     """Однократно переносит записанные проверки, кроме последней у каждого ТС, в историю.
 
     Каждая проверка — отдельная completed-сессия `import` подписчика по умолчанию без
-    черновика, заявки и журнала, то есть без расходов. Возвращает число созданных сессий.
+    черновика, заявки и журнала, то есть без расходов. Сценарии не считаются: их ставит
+    дозаполнение при старте. Возвращает число созданных сессий.
     """
     with factory() as session:
         if _already_imported(session):
@@ -113,7 +104,6 @@ def import_history(
         created = 0
         for vehicle in vehicles:
             ordered = sorted(vehicle.sessions, key=lambda recorded: recorded.checked_at)
-            history: list[dict] = []
             for recorded in ordered[:-1]:
                 response = recorded.ml_response()
                 imported = DiagnosticSession(
@@ -131,11 +121,9 @@ def import_history(
                         session_id=imported.id,
                         ml_session_id=recorded.session_id,
                         ml_response=response,
-                        scenario=scenario_for(response, list(history)),
                         checked_at=recorded.checked_at,
                     )
                 )
-                history.append(response)
                 created += 1
         session.commit()
         return created

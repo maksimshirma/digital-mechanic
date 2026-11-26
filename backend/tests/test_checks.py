@@ -7,6 +7,7 @@ from app.db.bootstrap import prepare_database
 from app.db.checks import InvalidMLResponse, add_check, is_valid, last_valid_check
 from app.db.models import Check, SessionStatus
 from app.db.sessions import SessionClosedError, complete_session, create_session
+from tests.rules_fixtures import stored
 
 VEHICLE = "M333YK47"
 
@@ -43,7 +44,7 @@ def count_checks(db) -> int:
 def test_check_keeps_ml_session_id_response_scenario_and_time(db, session):
     response = ml("S-0005", "anomaly", anomaly_type="F08", description="Жёсткая работа")
 
-    check = add_check(db, session, response, "S11")
+    check = add_check(db, session, response, stored("S11"))
 
     db.expire_all()
     saved = db.get(Check, check.id)
@@ -56,16 +57,16 @@ def test_check_keeps_ml_session_id_response_scenario_and_time(db, session):
 
 def test_two_records_in_a_row_make_two_checks_and_last_valid_wins(db, session):
     add_check(db, session, ml("S-0010", "check_failed", anomaly_score=None), None)
-    add_check(db, session, ml("S-0011"), "S00")
+    add_check(db, session, ml("S-0011"), stored("S00"))
 
     assert count_checks(db) == 2
     assert last_valid_check(db, session).ml_session_id == "S-0011"
 
 
 def test_last_valid_skips_later_invalid_checks(db, session):
-    add_check(db, session, ml("S-0001", "anomaly", anomaly_type="F08"), "S10")
+    add_check(db, session, ml("S-0001", "anomaly", anomaly_type="F08"), stored("S10"))
     add_check(db, session, ml("S-0002", "check_failed"), None)
-    add_check(db, session, ml("S-0003", "anomaly", anomaly_type="F01"), "S19")
+    add_check(db, session, ml("S-0003", "anomaly", anomaly_type="F01"), stored("S19"))
 
     assert last_valid_check(db, session).ml_session_id == "S-0001"
 
@@ -80,9 +81,9 @@ def test_no_valid_checks_gives_none(db, session):
 
 def test_validity_rules(db, session):
     failed = add_check(db, session, ml("S-0001", "check_failed"), None)
-    no_conclusion = add_check(db, session, ml("S-0002", "anomaly"), "S19")
-    unsure = add_check(db, session, ml("S-0003", "anomaly"), "S14")
-    normal = add_check(db, session, ml("S-0004"), "S00")
+    no_conclusion = add_check(db, session, ml("S-0002", "anomaly"), stored("S19"))
+    unsure = add_check(db, session, ml("S-0003", "anomaly"), stored("S14"))
+    normal = add_check(db, session, ml("S-0004"), stored("S00"))
     unknown_scenario = add_check(db, session, ml("S-0005"), None)
 
     assert [is_valid(c) for c in (failed, no_conclusion, unsure, normal, unknown_scenario)] == [
@@ -127,6 +128,6 @@ def test_completed_session_rejects_new_check(db, session):
     complete_session(db, session)
 
     with pytest.raises(SessionClosedError):
-        add_check(db, session, ml("S-0001"), "S00")
+        add_check(db, session, ml("S-0001"), stored("S00"))
 
     assert count_checks(db) == 0

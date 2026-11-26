@@ -1,0 +1,42 @@
+# Правила сценариев проверки. Условия сценариев — в коде, здесь только параметры.
+# Изменения применяются перезапуском бэкенда.
+
+# Ступени: значение не ниже high — высокая, не ниже medium — средняя, иначе низкая
+thresholds:
+  confidence: {high: 0.70, medium: 0.50}
+  score: {high: 0.80, medium: 0.50}
+
+# Коды, при которых ТС не выпускают при любом score и уверенности (S16)
+critical_codes: [F02, F03]
+
+# Код допустим только для указанного топлива из карточки ТС; иначе S19
+fuel_codes:
+  F08: [дизель]
+  F12: [бензин]
+  F13: [бензин]
+
+# Старшинство модификаторов: первый применённый становится главным, ниже всех — базовый
+precedence: [S19, S20, S16, S17, S15]
+
+# action — ключ текста действия в backend/app/locales/ru.json
+# ticket: none | offer | offer_with_warning | by_result (по итогу базового)
+# urgency: low | medium | high | by_score | by_result | bump (на ступень выше) | none
+# notify_chief — сообщить главному механику
+scenarios:
+  S00: {action: scenario.S00.action, ticket: none, urgency: none, notify_chief: false}
+  S02: {action: scenario.S02.action, ticket: none, urgency: none, notify_chief: false}
+  S10: {action: scenario.S10.action, ticket: offer, urgency: high, notify_chief: false}
+  S11: {action: scenario.S11.action, ticket: offer, urgency: medium, notify_chief: false}
+  S13: {action: scenario.S13.action, ticket: offer_with_warning, urgency: by_score, notify_chief: false}
+  S14: {action: scenario.S14.action, ticket: none, urgency: none, notify_chief: false}
+  S15: {action: scenario.S15.action, ticket: by_result, urgency: by_result, notify_chief: false}
+  S16: {action: scenario.S16.action, ticket: offer, urgency: high, notify_chief: false}
+  S17: {action: scenario.S17.action, ticket: offer, urgency: bump, notify_chief: false}
+  S19: {action: scenario.S19.action, ticket: none, urgency: none, notify_chief: true}
+  S20: {action: scenario.S20.action, ticket: offer, urgency: by_score, notify_chief: false}
+  S30: {action: scenario.S30.action, ticket: none, urgency: none, notify_chief: false}
+  S40: {action: scenario.S40.action, ticket: none, urgency: none, notify_chief: false}
+  S41: {action: scenario.S41.action, ticket: none, urgency: none, notify_chief: false}
+  S42: {action: scenario.S42.action, ticket: none, urgency: none, notify_chief: false}
+  S43: {action: scenario.S43.action, ticket: none, urgency: none, notify_chief: false}
+  S44: {action: scenario.S44.action, ticket: none, urgency: none, notify_chief: false}

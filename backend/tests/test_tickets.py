@@ -16,6 +16,7 @@ from app.db.tickets import (
     save_draft,
     save_ticket,
 )
+from tests.rules_fixtures import stored
 
 VEHICLE = "M333YK47"
 BODY = {
@@ -45,7 +46,7 @@ def db(tmp_path):
 @pytest.fixture
 def session(db):
     created = create_session(db, VEHICLE)
-    add_check(db, created, ml("S-0005"), "S11")
+    add_check(db, created, ml("S-0005"), stored("S11"))
     return created
 
 
@@ -174,7 +175,7 @@ def test_failed_save_leaves_session_active_and_draft_intact(db, session):
 def test_duplicate_ticket_id_rolls_back_and_keeps_session_active(db, session):
     save_ticket(db, session, "TKT-1", BODY)
     other = create_session(db, "P456AT178")
-    add_check(db, other, {**ml("S-0001"), "vehicle_id": "P456AT178"}, "S11")
+    add_check(db, other, {**ml("S-0001"), "vehicle_id": "P456AT178"}, stored("S11"))
 
     with pytest.raises(IntegrityError):
         save_ticket(db, other, "TKT-1", BODY)

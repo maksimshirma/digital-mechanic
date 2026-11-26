@@ -86,8 +86,8 @@ def test_result_is_success_or_typed_failure():
     assert failure.details == {"status_code": 503}
 
 
-def test_failure_scenarios_cover_s40_to_s43():
-    assert [s.value for s in FailureScenario] == ["S40", "S41", "S42", "S43"]
+def test_failure_scenarios_cover_s40_to_s44():
+    assert [s.value for s in FailureScenario] == ["S40", "S41", "S42", "S43", "S44"]
 
 
 def test_result_is_immutable():

@@ -135,19 +135,12 @@ def test_repeated_import_creates_no_duplicates(factory, vehicles):
     assert count(factory, DiagnosticSession) == 2
 
 
-def test_scenario_comes_from_function_with_history_before_check(factory, vehicles):
-    calls: list[tuple[str, list[str]]] = []
+def test_import_leaves_scenarios_to_backfill(factory, vehicles):
+    import_history(factory, vehicles)
 
-    def fake_scenario(check: dict, history: list[dict]) -> str:
-        calls.append((check["session_id"], [past["session_id"] for past in history]))
-        return f"X{len(history)}"
-
-    import_history(factory, vehicles, fake_scenario)
-
-    assert calls == [("S-0004", []), ("S-0005", ["S-0004"])]
     with factory() as session:
-        scenarios = [c.scenario for c in session.scalars(select(Check).order_by(Check.id))]
-    assert scenarios == ["X0", "X1"]
+        checks = list(session.scalars(select(Check)))
+    assert [(c.scenario, c.scenario_result) for c in checks] == [(None, None)] * 2
 
 
 def test_missing_field_is_reported_with_file_and_field(tmp_path):

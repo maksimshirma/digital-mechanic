@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.base import utcnow
 from app.db.models import Check, DiagnosticSession
 from app.db.sessions import require_active
+from app.rules.result import ScenarioResult
 
 CHECK_FAILED = "check_failed"
 # Сценарий S19: код неисправности не подходит к двигателю ТС, вывода нет
@@ -28,9 +29,11 @@ class InvalidMLResponse(ValueError):
 
 
 def add_check(
-    db: Session, session: DiagnosticSession, ml_response: dict, scenario: str | None
+    db: Session, session: DiagnosticSession, ml_response: dict, result: ScenarioResult | None
 ) -> Check:
     """Добавляет проверку в активную сессию; время — момент ответа ML (сейчас).
+
+    `result` — итог движка сценариев; None — сценарий посчитает дозаполнение при старте.
 
     Сбои ML (404, 422, таймаут, 5xx) — не ответ по контракту и проверкой не становятся:
     их фиксирует журнал, сессия остаётся как есть.
@@ -49,12 +52,18 @@ def add_check(
         session_id=session.id,
         ml_session_id=response.session_id,
         ml_response=ml_response,
-        scenario=scenario,
+        scenario=result.scenario if result else None,
+        scenario_result=result.to_dict() if result else None,
         checked_at=utcnow(),
     )
     db.add(check)
     db.commit()
     return check
+
+
+def stored_result(check: Check) -> ScenarioResult | None:
+    """Сохранённый итог движка сценариев; None — ещё не посчитан."""
+    return ScenarioResult.from_dict(check.scenario_result) if check.scenario_result else None
 
 
 def is_valid(check: Check) -> bool:
