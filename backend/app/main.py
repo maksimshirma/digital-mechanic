@@ -6,6 +6,7 @@ from fastapi import APIRouter, FastAPI
 
 from app.adapters.ml import HttpMlAdapter
 from app.adapters.registry import JsonVehicleRegistry
+from app.adapters.toir import HttpToirAdapter
 from app.config.errors import ConfigError, exit_with
 from app.config.external_services import ExternalServices
 from app.config.loader import load_config
@@ -40,8 +41,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.registry = JsonVehicleRegistry(vehicles)
     ml = HttpMlAdapter(httpx.AsyncClient(base_url=str(config.settings.mock_ml_url)), services.ml)
     app.state.ml = ml
+    toir = HttpToirAdapter(
+        httpx.AsyncClient(base_url=str(config.settings.mock_toir_url)), services.toir
+    )
+    app.state.toir = toir
     yield
     await ml.aclose()
+    await toir.aclose()
     engine.dispose()
 
 
