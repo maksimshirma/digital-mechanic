@@ -1,9 +1,10 @@
 from alembic import context
 
+from app.db import models  # noqa: F401  (регистрирует таблицы в метаданных)
+from app.db.base import Base
 from app.db.engine import make_engine
 
-# Метаданные моделей появятся вместе с моделями
-target_metadata = None
+target_metadata = Base.metadata
 
 
 def _database_url() -> str:

@@ -1,0 +1,138 @@
+import enum
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import JSON, Boolean, Enum, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, UTCDateTime, utcnow
+
+SESSION_ID_PREFIX = "DS-"
+
+
+class SessionStatus(enum.StrEnum):
+    ACTIVE = "active"
+    COMPLETED = "completed"
+
+
+class EndReason(enum.StrEnum):
+    TICKET = "ticket"
+    MANUAL = "manual"
+    SUPERSEDED = "superseded"
+
+
+class SessionSource(enum.StrEnum):
+    LIVE = "live"
+    IMPORT = "import"
+
+
+class PhotoKind(enum.StrEnum):
+    STAND = "stand"
+    CHAT = "chat"
+
+
+def _enum(enum_class: type[enum.StrEnum]) -> Enum:
+    # Строка с CHECK, а не нативный enum СУБД: одинаково в SQLite и PostgreSQL
+    return Enum(
+        enum_class,
+        native_enum=False,
+        create_constraint=True,
+        length=16,
+        values_callable=lambda members: [member.value for member in members],
+    )
+
+
+def format_session_id(number: int) -> str:
+    return f"{SESSION_ID_PREFIX}{number:06d}"
+
+
+class Subscriber(Base):
+    __tablename__ = "subscribers"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    limit_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+
+
+class DiagnosticSession(Base):
+    __tablename__ = "sessions"
+
+    # Номер; `DS-000001` — его представление, отдельно не хранится
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    vehicle_id: Mapped[str] = mapped_column(String(32), index=True)
+    subscriber_id: Mapped[str] = mapped_column(ForeignKey("subscribers.id"))
+    status: Mapped[SessionStatus] = mapped_column(
+        _enum(SessionStatus), default=SessionStatus.ACTIVE
+    )
+    end_reason: Mapped[EndReason | None] = mapped_column(_enum(EndReason), default=None)
+    source: Mapped[SessionSource] = mapped_column(_enum(SessionSource), default=SessionSource.LIVE)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+
+    @property
+    def public_id(self) -> str:
+        return format_session_id(self.id)
+
+
+class Check(Base):
+    __tablename__ = "checks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
+    # session_id из контракта ML (`S-0005`); выдаёт пост, не наш id сессии
+    ml_session_id: Mapped[str] = mapped_column(String(32), index=True)
+    ml_response: Mapped[dict] = mapped_column(JSON)
+    scenario: Mapped[str | None] = mapped_column(String(8), default=None)
+    checked_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class JournalStep(Base):
+    __tablename__ = "journal_steps"
+    __table_args__ = (
+        UniqueConstraint("session_id", "position", name="uq_journal_steps_session_id_position"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"))
+    position: Mapped[int] = mapped_column(Integer)
+    content: Mapped[dict] = mapped_column(JSON)
+
+
+class Draft(Base):
+    __tablename__ = "drafts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # Один черновик на сессию
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), unique=True)
+    fields: Mapped[dict] = mapped_column(JSON)
+    first_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    second_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+
+
+class Ticket(Base):
+    __tablename__ = "tickets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ticket_id: Mapped[str] = mapped_column(String(64), unique=True)
+    # Не больше одной заявки на сессию
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), unique=True)
+    check_id: Mapped[int] = mapped_column(ForeignKey("checks.id"))
+    anomaly_type: Mapped[str] = mapped_column(String(8))
+    body: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Photo(Base):
+    __tablename__ = "photos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
+    kind: Mapped[PhotoKind] = mapped_column(_enum(PhotoKind))
+    path: Mapped[str] = mapped_column(String(512))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class StubProgress(Base):
+    __tablename__ = "stub_progress"
+
+    vehicle_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    last_check_played: Mapped[bool] = mapped_column(Boolean, default=False)
