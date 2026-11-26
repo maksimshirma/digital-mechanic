@@ -5,6 +5,7 @@ import httpx
 from fastapi import APIRouter, FastAPI
 
 from app.adapters.assembly import build_adapters
+from app.adapters.demo import DemoMode
 from app.adapters.ml import HttpMlAdapter
 from app.adapters.post import DbPostStation
 from app.adapters.registry import JsonVehicleRegistry
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.adapters = build_adapters(
         ml=ml, toir=toir, registry=registry, post=DbPostStation(session_factory, registry)
     )
+    app.state.demo = DemoMode(session_factory, config.settings.demo_mode, registry)
     yield
     await ml.aclose()
     await toir.aclose()
