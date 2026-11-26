@@ -9,6 +9,7 @@ from app.db.models import JournalStep
 from app.db.search import SessionDetails, find_sessions, get_journal, parse_session_id
 from app.db.sessions import create_session
 from app.db.tickets import save_draft, save_ticket
+from tests.rules_fixtures import stored
 
 VEHICLE = "M333YK47"
 
@@ -33,7 +34,7 @@ def db(factory):
 def test_own_id_is_found_with_checks_draft_and_ticket(db):
     session = create_session(db, VEHICLE)
     add_check(db, session, ml("S-0001", "check_failed"), None)
-    add_check(db, session, ml("S-0002"), "S11")
+    add_check(db, session, ml("S-0002"), stored("S11"))
     save_draft(db, session, {"urgency": "medium"})
     save_ticket(db, session, "TKT-1", {"anomaly_type": "F08"})
 
@@ -78,7 +79,7 @@ def test_session_without_draft_and_ticket(db):
 def test_search_by_ml_session_id_finds_any_check_of_session(db):
     session = create_session(db, VEHICLE)
     add_check(db, session, ml("S-0010", "check_failed"), None)
-    add_check(db, session, ml("S-0011"), "S11")
+    add_check(db, session, ml("S-0011"), stored("S11"))
 
     assert [d.session.id for d in find_sessions(db, "S-0010")] == [session.id]
     assert [d.session.id for d in find_sessions(db, "s-0011")] == [session.id]
@@ -100,9 +101,9 @@ def test_same_ml_session_id_returns_all_sessions_newest_first_including_imported
     )
     import_history(factory, [imported])
     first = create_session(db, VEHICLE)
-    add_check(db, first, ml("S-0005"), "S11")
+    add_check(db, first, ml("S-0005"), stored("S11"))
     second = create_session(db, VEHICLE)
-    add_check(db, second, ml("S-0005"), "S11")
+    add_check(db, second, ml("S-0005"), stored("S11"))
 
     found = find_sessions(db, "S-0005")
 

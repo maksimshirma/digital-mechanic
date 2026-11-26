@@ -7,6 +7,7 @@ from app.config.fleet_groups import FleetGroupsConfig
 from app.config.loader import CONFIG_DIR
 from app.config.scenarios import ScenariosConfig
 from app.config.yaml_files import load_yaml_files
+from app.rules.result import ScenarioResult
 
 
 def card(vehicle_id: str, fuel: str, engine_model: str) -> VehicleCard:
@@ -89,3 +90,16 @@ def edited_rules(
             text = text.replace(old, new, 1)
         (tmp_path / file).write_text(text, encoding="utf-8")
     return repository_rules(tmp_path)
+
+
+def stored(scenario: str) -> ScenarioResult:
+    """Сохранённый результат движка с одним сценарием, без модификаторов."""
+    return ScenarioResult(
+        scenario=scenario,
+        base=scenario,
+        modifiers=(),
+        action=f"scenario.{scenario}.action",
+        ticket="none",
+        urgency=None,
+        notify_chief=False,
+    )

@@ -95,7 +95,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "in_progress",
+      "status": "done",
       "dependsOn": [
         "T3"
       ]
@@ -114,7 +114,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "dependsOn": [
         "T4",
         "T5"
