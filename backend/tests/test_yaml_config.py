@@ -34,11 +34,8 @@ def test_repository_config_is_valid():
 
     services = config.file("external-services.yaml", ExternalServices)
     assert (services.ml.timeout_s, services.ml.retries, services.ml.retry_delay_s) == (10, 2, 1)
-    assert (services.toir.timeout_s, services.toir.retries, services.toir.retry_delay_s) == (
-        5,
-        2,
-        1,
-    )
+    # ТОиР без автоповтора: заявку повторяет только кнопка
+    assert (services.toir.timeout_s, services.toir.retries) == (10, 0)
 
 
 def test_invalid_value_reports_file_and_field(tmp_path):
