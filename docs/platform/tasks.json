@@ -12,7 +12,7 @@
         "uv run pytest проходит со smoke-тестом /api/health",
         "uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "review",
       "dependsOn": []
     },
     {
@@ -89,7 +89,7 @@
         "npm run build проходит",
         "npm test и npm run lint проходят"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "dependsOn": []
     },
     {
