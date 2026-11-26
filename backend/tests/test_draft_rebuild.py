@@ -29,6 +29,7 @@ from tests.agent_fixtures import (
     tool_call,
 )
 from tests.rules_fixtures import stored
+from tests.spend_fixtures import make_ledger
 
 TEXTS, _ = load_texts()
 OFFER = replace(stored("S11"), ticket="offer", urgency="medium")
@@ -77,6 +78,7 @@ def env(tmp_path):
     state.agent_config = AgentConfig(max_steps=6, language="ru")
     state.ticket_template = TICKET_TEMPLATE
     state.journal_secrets = []
+    state.ledger = make_ledger(factory)
     state.limits = LIMITS
     state.manual_search = FakeSearch()
     state.llm = ScriptedLlm(NEW_DRAFT, say("Черновик пересобран"))

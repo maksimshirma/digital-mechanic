@@ -4,6 +4,8 @@ import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 
+from app.access.guard import require_access
+from app.access.tokens import Role
 from app.db.bootstrap import prepare_database
 from app.db.sessions import create_session
 from app.journal.api import router
@@ -21,6 +23,7 @@ def api(tmp_path):
     holder.include_router(router)
     app.include_router(holder)
     app.state.session_factory = factory
+    app.dependency_overrides[require_access] = lambda: Role.CHIEF
     with factory() as db:
         session = create_session(db, CAR)
         number, public_id = session.id, session.public_id

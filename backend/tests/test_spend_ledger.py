@@ -62,7 +62,7 @@ class StaticMl:
 
 def test_migration_adds_table_to_database_created_before_it(tmp_path):
     url = f"sqlite:///{tmp_path / 'old.db'}"
-    command.upgrade(alembic_config(url), "0004")
+    command.upgrade(alembic_config(url), "0005")
     command.upgrade(alembic_config(url), "head")
 
     engine = make_engine(url)
