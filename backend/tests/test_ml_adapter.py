@@ -9,7 +9,18 @@ from app.config.external_services import ServiceTimeouts
 from tests.fake_service import FakeService, refused, reply, timeout
 
 ML_TIMEOUTS = ServiceTimeouts(timeout_s=10, retries=2, retry_delay_s=1)
-NORMAL = {"vehicle_id": "M333YK47", "session_id": "S-0005", "status": "normal"}
+NORMAL = {
+    "vehicle_id": "M333YK47",
+    "session_id": "S-0005",
+    "status": "normal",
+    "anomaly_type": None,
+    "anomaly_title": None,
+    "anomaly_score": 0.05,
+    "confidence": 0.81,
+    "signal_quality": "good",
+    "description": "Признаков неисправности в записи не найдено",
+    "model_version": "mock-v1",
+}
 
 
 def diagnose(service: FakeService, timeouts: ServiceTimeouts = ML_TIMEOUTS):

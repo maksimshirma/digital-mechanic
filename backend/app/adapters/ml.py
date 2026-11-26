@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import httpx
 
+from app.adapters.ml_contract import contract_violations
 from app.adapters.result import Attempt, Failure, FailureScenario, Ok, Result
 from app.config.external_services import ServiceTimeouts
 
@@ -50,7 +51,7 @@ class HttpMlAdapter:
                 last_outcome = str(response.status_code)
                 if response.status_code < 500:
                     attempts.append(Attempt(datetime.now(UTC), last_outcome))
-                    return _classify(response, tuple(attempts))
+                    return _classify(response, vehicle_id, session_id, tuple(attempts))
             attempts.append(Attempt(datetime.now(UTC), last_outcome))
         return Failure(
             FailureScenario.ML_UNAVAILABLE,
@@ -60,7 +61,9 @@ class HttpMlAdapter:
         )
 
 
-def _classify(response: httpx.Response, attempts: tuple[Attempt, ...]) -> Result[dict]:
+def _classify(
+    response: httpx.Response, vehicle_id: str, session_id: str, attempts: tuple[Attempt, ...]
+) -> Result[dict]:
     status = response.status_code
     if status == 404:
         return Failure(
@@ -72,6 +75,13 @@ def _classify(response: httpx.Response, attempts: tuple[Attempt, ...]) -> Result
         except ValueError:
             body = None
         if isinstance(body, dict):
+            if violations := contract_violations(body, vehicle_id, session_id):
+                return Failure(
+                    FailureScenario.BAD_RESPONSE,
+                    "ответ ML не по контракту",
+                    {**_details(response), "violations": violations},
+                    attempts,
+                )
             return Ok(body, attempts)
         return Failure(
             FailureScenario.BAD_RESPONSE,
