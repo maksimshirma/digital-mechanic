@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -13,8 +14,17 @@ class FailureScenario(StrEnum):
 
 
 @dataclass(frozen=True)
+class Attempt:
+    """Одна попытка вызова: когда и чем кончилась (код ответа, «таймаут», «отказ в соединении»)."""
+
+    at: datetime
+    outcome: str
+
+
+@dataclass(frozen=True)
 class Ok[T]:
     value: T
+    attempts: tuple[Attempt, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -22,6 +32,7 @@ class Failure:
     scenario: FailureScenario
     reason: str
     details: dict[str, Any] = field(default_factory=dict)
+    attempts: tuple[Attempt, ...] = ()
 
 
 type Result[T] = Ok[T] | Failure

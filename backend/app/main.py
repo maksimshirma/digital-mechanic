@@ -1,10 +1,13 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import APIRouter, FastAPI
 
+from app.adapters.ml import HttpMlAdapter
 from app.adapters.registry import JsonVehicleRegistry
 from app.config.errors import ConfigError, exit_with
+from app.config.external_services import ExternalServices
 from app.config.loader import load_config
 from app.db.bootstrap import prepare_database
 from app.db.history_import import import_history, load_vehicles
@@ -13,6 +16,7 @@ from app.logging_setup import add_request_logging, configure_logging
 try:
     config = load_config()
     vehicles = load_vehicles(config.settings.vehicles_path)
+    services = config.file("external-services.yaml", ExternalServices)
 except ConfigError as error:
     exit_with(error)
 
@@ -34,7 +38,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     import_history(session_factory, vehicles)
     app.state.session_factory = session_factory
     app.state.registry = JsonVehicleRegistry(vehicles)
+    ml = HttpMlAdapter(httpx.AsyncClient(base_url=str(config.settings.mock_ml_url)), services.ml)
+    app.state.ml = ml
     yield
+    await ml.aclose()
     engine.dispose()
 
 
