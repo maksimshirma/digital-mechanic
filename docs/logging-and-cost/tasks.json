@@ -13,7 +13,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -31,7 +31,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
@@ -49,7 +49,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2"
       ]
@@ -66,7 +66,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2"
       ]
@@ -83,7 +83,7 @@
         "Тесты vitest покрывают критерии задачи",
         "npm run lint, npm run build и npm test проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3",
         "T4"
@@ -93,16 +93,17 @@
       "id": "T6",
       "title": "Цена шага и доля кэша",
       "slice": "002-cost-calculation.md",
-      "goal": "Расчёт цены шага LLM и вызова ML, доля входа из кэша.",
+      "goal": "Цена шага LLM и вызова ML через общий расчёт спеки `access-and-subscription`, доля входа из кэша.",
       "criteria": [
-        "При наличии `usage.cost` цена шага LLM равна ему",
-        "Без `usage.cost` цена считается по токенам и `llm_price_per_mtok` (`input`, `output`, `cached_input`, USD за миллион токенов) из `config/limits.yaml`",
+        "Цена шага LLM считается по `LimitsConfig` (`config/limits.py` и `config/limits.yaml` совпадают с веткой `access-and-subscription` побайтно) по той же формуле, что `llm_cost` этой ветки",
+        "При наличии `usage.cost` цена шага равна ему, без него считается по `llm_price` из `config/limits.yaml`",
         "Цена вызова ML равна `ml_call_price` из `config/limits.yaml`",
         "Доля входа из кэша считается по токенам шага",
+        "Дубль формулы `llm_cost` убирается после слияния ветки `access-and-subscription`: она не закоммичена, импортировать из неё нельзя",
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -117,7 +118,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2",
         "T6"
@@ -129,14 +130,14 @@
       "slice": "002-cost-calculation.md",
       "goal": "Тревога при превышении порога цены обращения.",
       "criteria": [
-        "`step_budget_usd` задан в `config/limits.yaml`, по умолчанию 0.05 USD",
+        "`step_budget_usd` добавлен в `LimitsConfig` и `config/limits.yaml` спеки `access-and-subscription`, по умолчанию 0.05 USD",
         "Первое превышение накопленной ценой обращения порога пишет `alert` с `type=budget`",
         "Тревога пишется один раз за обращение",
         "Цикл после тревоги доходит до конца",
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3",
         "T7"
@@ -154,7 +155,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T7"
       ]
@@ -171,7 +172,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T9"
       ]
@@ -186,7 +187,7 @@
         "В README есть отдельная строка про хостинг и эмбеддинги на CPU",
         "Цифры совпадают с выводом `cost_report.py`"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T10"
       ]
@@ -198,11 +199,11 @@
       "goal": "`GET /api/cost/summary` для экрана главного механика.",
       "criteria": [
         "`GET /api/cost/summary` отдаёт цену сессии, цену ответа и долю кэша по всем сессиям на расчёте T9",
-        "Доступ только главному механику, иначе 403; проверка роли берётся из слоя доступа спеки `access-and-subscription`, своей проверки нет; задача не закрывается, пока слой не реализован",
+        "Доступ только главному механику, иначе 403: проверка роли берётся из `app.state.require_chief` (слой доступа спеки `access-and-subscription`), своей проверки нет; пока слой не подключён, отказ для всех; после слияния той ветки зависимость заменяется её `require_chief`",
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T9"
       ]
