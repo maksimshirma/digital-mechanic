@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     # Пустой ключ допустим: бэкенд стартует, вызов LLM падает понятной ошибкой
     openrouter_api_key: SecretStr = SecretStr("")
     llm_model: NonEmpty
+    llm_fallback_model: NonEmpty
+    llm_timeout: float = Field(default=60.0, gt=0)
     database_url: NonEmpty
     access_code: SecretStr = Field(min_length=1)
     chief_access_code: SecretStr = Field(min_length=1)

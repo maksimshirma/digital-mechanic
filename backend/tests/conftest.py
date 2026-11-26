@@ -16,6 +16,8 @@ VALID_ENV = {
     "MANUALS_SOURCE_DIR": str(_tmp / "manuals"),
     "OPENROUTER_API_KEY": "",
     "LLM_MODEL": "anthropic/claude-haiku-4.5",
+    "LLM_FALLBACK_MODEL": "google/gemini-2.5-flash",
+    "LLM_TIMEOUT": "60",
     "DATABASE_URL": f"sqlite:///{_tmp / 'test.db'}",
     "ACCESS_CODE": "demo",
     "CHIEF_ACCESS_CODE": "demo-chief",
@@ -24,4 +26,6 @@ VALID_ENV = {
     "LOG_LEVEL": "INFO",
     "LOG_FORMAT": "json",
 }
+# Настоящий ключ нужен только живой проверке кэша; остальные тесты работают с пустым
+LIVE_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 os.environ.update(VALID_ENV)

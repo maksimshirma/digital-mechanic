@@ -86,3 +86,36 @@ def test_startup_exits_with_code_1_without_traceback():
     assert result.returncode == 1
     assert ".env: LLM_MODEL" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_llm_defaults_and_overrides(monkeypatch):
+    monkeypatch.delenv("LLM_TIMEOUT")
+    settings = load_without_env_file()
+    assert settings.llm_timeout == 60
+    assert settings.llm_fallback_model == "google/gemini-2.5-flash"
+
+    monkeypatch.setenv("LLM_MODEL", "other/model")
+    monkeypatch.setenv("LLM_TIMEOUT", "12.5")
+    settings = load_without_env_file()
+    assert settings.llm_model == "other/model"
+    assert settings.llm_timeout == 12.5
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("LLM_FALLBACK_MODEL", ""), ("LLM_TIMEOUT", "быстро"), ("LLM_TIMEOUT", "0")],
+)
+def test_bad_llm_values_stop_startup(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ConfigError) as error:
+        load_without_env_file()
+
+    assert any(line.startswith(f".env: {name} — ") for line in error.value.lines)
+
+
+def test_env_example_has_llm_variables():
+    text = (PROJECT_ROOT / ".env.example").read_text(encoding="utf-8")
+
+    assert "LLM_FALLBACK_MODEL=" in text
+    assert "LLM_TIMEOUT=" in text

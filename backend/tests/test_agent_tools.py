@@ -1,0 +1,177 @@
+import asyncio
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import func, select
+
+from app.agent.search import ManualSearch, UnavailableSearch
+from app.agent.tools import build_registry
+from app.db.bootstrap import prepare_database
+from app.db.models import Check, Draft, Ticket
+from tests.agent_fixtures import FakePost, FakeSearch, failure, make_context, ok, parse
+
+
+@pytest.fixture
+def factory(tmp_path):
+    engine, factory = prepare_database(f"sqlite:///{tmp_path / 'agent.db'}", Decimal("1"))
+    yield factory
+    engine.dispose()
+
+
+def call(registry, name, args=None):
+    return asyncio.run(registry.execute(name, args))
+
+
+def count(factory, model) -> int:
+    with factory() as db:
+        return db.scalar(select(func.count()).select_from(model))
+
+
+def test_registry_has_exactly_three_tools_with_schemas(factory):
+    registry = build_registry(make_context(factory))
+
+    assert registry.names == ["run_diagnostics", "search_manual", "prepare_ticket_draft"]
+    schemas = {s["function"]["name"]: s["function"] for s in registry.schemas()}
+    assert schemas["search_manual"]["parameters"]["required"] == ["query"]
+    assert schemas["prepare_ticket_draft"]["parameters"]["required"] == [
+        "conclusion",
+        "operations",
+    ]
+    assert all(s["type"] == "function" for s in registry.schemas())
+
+
+def test_diagnostics_returns_scenario_and_saves_the_check(factory):
+    registry = build_registry(make_context(factory))
+
+    observation = call(registry, "run_diagnostics")
+
+    data = parse(observation.text)
+    assert not observation.is_error
+    assert data["scenario"]["scenario"] == "S11"  # пример контракта: score 0.76, conf 0.73
+    assert data["scenario"]["ticket"] == "offer"
+    assert data["scenario"]["action_text"].startswith("Отклонение")
+    assert data["ml"]["anomaly_type"] == "F08"
+    assert count(factory, Check) == 1
+
+
+def test_diagnostics_marks_post_check_as_used(factory):
+    post = FakePost()
+    call(build_registry(make_context(factory, post=post)), "run_diagnostics")
+
+    assert post.used == 1
+
+
+def test_diagnostics_failure_gives_failure_scenario_and_no_check(factory):
+    registry = build_registry(make_context(factory, ml_outcome=failure()))
+
+    data = parse(call(registry, "run_diagnostics").text)
+
+    assert data["scenario"]["scenario"] == "S42"
+    assert data["failure"]["reason"] == "ML недоступен"
+    assert count(factory, Check) == 0
+
+
+def test_diagnostics_without_recorded_checks_is_error_with_hint(factory):
+    registry = build_registry(make_context(factory, post=FakePost(session_id=None)))
+
+    observation = call(registry, "run_diagnostics")
+
+    assert observation.is_error
+    assert "новая запись" in parse(observation.text)["hint"]
+
+
+def test_search_without_search_service_says_unavailable(factory):
+    registry = build_registry(make_context(factory))
+
+    observation = call(registry, "search_manual", {"query": "F08"})
+
+    assert observation.is_error
+    assert parse(observation.text)["error"] == "поиск недоступен"
+
+
+def test_search_goes_through_the_search_interface(factory):
+    search = FakeSearch()
+    assert isinstance(search, ManualSearch) and not isinstance(UnavailableSearch(), FakeSearch)
+    registry = build_registry(make_context(factory, search=search))
+
+    data = parse(call(registry, "search_manual", {"query": "жёсткая работа"}).text)
+
+    assert search.queries == [("ЯМЗ-236М2", "жёсткая работа")]
+    assert data["passages"] == [{"document": "ЯМЗ-236М2", "page": 12, "text": "текст"}]
+
+
+def test_draft_is_built_from_last_valid_check_and_not_sent(factory):
+    registry = build_registry(make_context(factory))
+    call(registry, "run_diagnostics")
+
+    observation = call(
+        registry,
+        "prepare_ticket_draft",
+        {
+            "conclusion": "Жёсткая работа",
+            "operations": ["Проверить форсунки"],
+            "references": [{"manual": "ЯМЗ-236М2", "pdf_page": 12}],
+        },
+    )
+
+    assert not observation.is_error
+    with factory() as db:
+        fields = db.scalar(select(Draft)).fields
+    assert fields["anomaly_type"] == "F08"
+    assert fields["session_id"] == "S-0005"
+    assert fields["urgency"] == "medium"
+    assert fields["references"] == [{"manual": "ЯМЗ-236М2", "pdf_page": 12}]
+    assert count(factory, Ticket) == 0
+    assert all("send" not in name and "ticket_create" not in name for name in registry.names)
+
+
+def test_draft_without_check_is_error_with_hint(factory):
+    registry = build_registry(make_context(factory))
+
+    observation = call(registry, "prepare_ticket_draft", {"conclusion": "x", "operations": ["y"]})
+
+    assert observation.is_error
+    assert "run_diagnostics" in parse(observation.text)["hint"]
+    assert count(factory, Draft) == 0
+
+
+def test_draft_is_refused_when_scenario_forbids_ticket(factory):
+    normal = ok(
+        status="normal", anomaly_type=None, anomaly_title=None, anomaly_score=0.05, confidence=0.81
+    )
+    registry = build_registry(make_context(factory, ml_outcome=normal))
+    call(registry, "run_diagnostics")
+
+    observation = call(registry, "prepare_ticket_draft", {"conclusion": "x", "operations": ["y"]})
+
+    assert observation.is_error
+    assert count(factory, Draft) == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "expected"),
+    [
+        ("no_such_tool", {}, "Доступные инструменты"),
+        ("search_manual", {}, "Исправить аргументы"),
+        ("search_manual", "{не json", "Исправить аргументы"),
+        ("prepare_ticket_draft", {"conclusion": "x", "operations": []}, "Исправить аргументы"),
+    ],
+)
+def test_tool_errors_come_back_as_text_with_hint(factory, name, args, expected):
+    registry = build_registry(make_context(factory))
+
+    observation = call(registry, name, args)
+
+    assert observation.is_error
+    assert expected in parse(observation.text)["hint"]
+
+
+def test_unexpected_exception_becomes_error_text(factory):
+    context = make_context(factory)
+    context.adapters.ml.diagnose = None  # вызов упадёт TypeError
+    registry = build_registry(context)
+
+    observation = call(registry, "run_diagnostics")
+
+    assert observation.is_error
+    assert "Не повторять тот же вызов" in parse(observation.text)["hint"]

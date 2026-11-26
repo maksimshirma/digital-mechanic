@@ -1,0 +1,7 @@
+# Цикл агента
+# max_steps — обращений к модели на одно сообщение механика; последнее идёт без инструментов
+
+# language — язык ответов агента, ключ agent.language.<язык> в backend/app/locales/ru.json
+
+max_steps: 6
+language: ru

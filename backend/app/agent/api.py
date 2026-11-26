@@ -1,0 +1,117 @@
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from app.agent.assembly import build_agent
+from app.agent.images import InvalidImage, validate_images
+from app.agent.plate_recognition import recognize_plate
+from app.agent.search import UnavailableSearch
+from app.agent.stream import stream_events
+from app.agent.tools import ToolContext
+from app.db.models import DiagnosticSession, SessionStatus
+from app.db.search import parse_session_id
+from app.llm.client import LlmUnavailable
+from app.llm.types import LlmError
+
+router = APIRouter()
+
+
+class HistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class AgentRequest(BaseModel):
+    kind: Literal["button", "chat"]
+    text: str = Field(default="", description="Вопрос механика; для кнопки не нужен")
+    history: list[HistoryMessage] = []
+    images: list[str] = Field(default=[], description="Фото вопроса: data URL, JPEG или PNG")
+
+
+@router.post("/sessions/{session_id}/agent/stream")
+async def agent_stream(session_id: str, body: AgentRequest, request: Request):
+    """Кнопка «Получить результат» и вопрос в чате; ответ — поток SSE."""
+    state = request.app.state
+    number = parse_session_id(session_id)
+    with state.session_factory() as db:
+        session = db.get(DiagnosticSession, number) if number else None
+        if session is None:
+            raise HTTPException(404, "сессия не найдена")
+        if session.status != SessionStatus.ACTIVE:
+            raise HTTPException(409, "сессия завершена")
+        card = state.adapters.registry.card(session.vehicle_id)
+        db_id = session.id
+    if card is None:
+        raise HTTPException(404, "ТС сессии нет в реестре")
+    if body.kind == "chat" and not body.text.strip():
+        raise HTTPException(422, "пустой вопрос")
+    if body.kind == "button" and body.images:
+        raise HTTPException(422, "к кнопке фото не прикладываются")
+    try:
+        images = validate_images(body.images)
+    except InvalidImage as error:
+        raise HTTPException(422, str(error)) from None
+    context = ToolContext(
+        session_factory=state.session_factory,
+        session_id=db_id,
+        card=card,
+        adapters=state.adapters,
+        engine=state.scenario_engine,
+        search=getattr(state, "manual_search", UnavailableSearch()),
+        texts=state.texts,
+    )
+    agent = build_agent(
+        llm=state.llm, tool_context=context, texts=state.texts, config=state.agent_config
+    )
+    history = [message.model_dump() for message in body.history]
+
+    async def run(emit):
+        if body.kind == "button":
+            return await agent.get_result(history, emit=emit)
+        return await agent.ask(body.text, history, images=images, emit=emit)
+
+    return StreamingResponse(
+        stream_events(run, state.texts["agent.stream_interrupted"]),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+class PlateRequest(BaseModel):
+    image: str = Field(description="Фото номера: data URL, JPEG или PNG")
+
+
+def _vehicle(card) -> dict:
+    return {
+        "vehicle_id": card.vehicle_id,
+        "garage_no": card.garage_no,
+        "make": card.make,
+        "model": card.model,
+        "engine_model": card.engine_model,
+    }
+
+
+@router.post("/plate/recognize")
+async def recognize(body: PlateRequest, request: Request) -> dict:
+    """Госномер по фото. Сессию не создаёт: ТС подтверждает механик, при неудаче — список."""
+    state = request.app.state
+    try:
+        validate_images([body.image])
+    except InvalidImage as error:
+        raise HTTPException(422, str(error)) from None
+    cards = state.adapters.registry.vehicles()
+    try:
+        result = await recognize_plate(state.llm, state.texts, body.image, cards)
+    except (LlmUnavailable, LlmError) as error:
+        message = getattr(error, "message", state.texts["llm.unavailable"])
+        raise HTTPException(503, message) from None
+    if result.status == "candidate":
+        return {"status": "candidate", "plate": result.plate, "vehicle": _vehicle(result.card)}
+    return {
+        "status": "choose_from_list",
+        "reason": result.status,
+        "plate": result.plate,
+        "vehicles": [_vehicle(card) for card in cards],
+    }
