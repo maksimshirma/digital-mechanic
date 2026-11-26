@@ -1,0 +1,19 @@
+# Лимиты подписки и цены платных вызовов. Сам лимит в долларах — SUBSCRIPTION_LIMIT_USD в .env.
+# period — период лимита: day (с 00:00) или month (с 00:00 первого числа) по timezone.
+# ml_call_price — условная цена одного вызова ML, $; на моке она же заставляет отсечку работать.
+# warning_share — доля лимита, с которой главный механик видит предупреждение.
+# step_budget_usd — бюджет одного обращения к агенту, $; превышение пишет тревогу в журнал, цикл идёт дальше.
+# monthly_machine_usd, expected_diagnostics_per_month — условные: цена машины с бэкендом и эмбеддингами
+# на CPU в месяц, $, и ожидаемое число диагностик; для строки про хостинг в README. Заменить на свои.
+# llm_price — прайс модели по умолчанию, $ за 1M токенов; нужен, когда OpenRouter не вернул usage.cost.
+period: day
+timezone: Europe/Moscow
+ml_call_price: 0.01
+warning_share: 0.8
+step_budget_usd: 0.05
+monthly_machine_usd: 20
+expected_diagnostics_per_month: 1000
+llm_price:
+  input_per_1m: 1.00
+  output_per_1m: 5.00
+  cached_input_per_1m: 0.10

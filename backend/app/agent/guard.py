@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 
 from app.agent.tools import Observation, ToolRegistry, dump
 
@@ -25,8 +26,12 @@ class RepeatGuard:
     предупреждением в наблюдении; третий не выполняется.
     """
 
-    def __init__(self, tools: ToolRegistry) -> None:
+    def __init__(
+        self, tools: ToolRegistry, on_repeat: Callable[[str, int], None] | None = None
+    ) -> None:
         self._tools = tools
+        # Вызывается на каждом повторе: имя инструмента и номер вызова (2 — предупреждён, 3 — отказ)
+        self._on_repeat = on_repeat
         self._seen: dict[tuple[str, str], int] = {}
 
     def schemas(self) -> list[dict]:
@@ -35,6 +40,8 @@ class RepeatGuard:
     async def execute(self, name: str, raw_args: str | dict | None) -> Observation:
         key = _key(name, raw_args)
         count = self._seen.get(key, 0)
+        if count and self._on_repeat:
+            self._on_repeat(name, count + 1)
         if count >= 2:
             return Observation(dump({"error": BLOCKED, "hint": BLOCKED_HINT}), is_error=True)
         self._seen[key] = count + 1

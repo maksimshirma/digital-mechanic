@@ -1,0 +1,212 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Очистка записи журнала",
+      "slice": "001-step-journal.md",
+      "goal": "Функция очищает содержимое записи перед записью в журнал: секреты и картинки.",
+      "criteria": [
+        "Значения `OPENROUTER_API_KEY`, `ACCESS_CODE`, `CHIEF_ACCESS_CODE` заменяются на `***` во всех полях записи, включая вложенные",
+        "Заголовки запросов и конфиг в запись не попадают",
+        "Картинка (base64) в наблюдении и аргументах заменяется на `[image: <тип>, <размер> КБ, <путь>]`; путь берётся из записи фото сессии",
+        "У фото госномера пути нет, описание без пути",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": []
+    },
+    {
+      "id": "T2",
+      "title": "Запись шагов и вызовов",
+      "slice": "001-step-journal.md",
+      "goal": "Цикл агента пишет шаги, адаптеры ML и ТОиР — вызовы в `journal_steps` текущей сессии, содержимое проходит очистку.",
+      "criteria": [
+        "Шаг агента пишется с `kind=step`: модель; токены вход, выход, из кэша; мысль; вызов и аргументы; наблюдение целиком; исход (ответ, лимит, ошибка)",
+        "Вызов ML и ТОиР пишется с `kind=service`",
+        "Запись получает следующий `position` сессии",
+        "Поля цены (шага, накопленная за обращение и за сессию) есть в записи, значения заполняет расчёт стоимости",
+        "Распознавание госномера в журнал сессии не пишется",
+        "Содержимое записи проходит очистку из T1",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T1"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Тревоги alert",
+      "slice": "001-step-journal.md",
+      "goal": "Повтор вызова и отказ хука пишут запись `alert` в ту же ленту.",
+      "criteria": [
+        "Повтор вызова пишет `alert` с `type=repeat`",
+        "Отказ хука пишет `alert` с `type=hook_denied`",
+        "В `alert` есть `type`, `text` и номер шага, к которому он относится",
+        "Тип `budget` допускается форматом записи, пишет его расчёт стоимости",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T2"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "API журнала",
+      "slice": "001-step-journal.md",
+      "goal": "Журнал сессии отдаётся JSON по id.",
+      "criteria": [
+        "`GET /api/sessions/{id}/journal` с `id` вида `DS-000001` отдаёт массив записей по `position`",
+        "Все шаги и вызовы сессии присутствуют, секретов в ответе нет",
+        "Несуществующий id даёт 404",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T2"
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Лента в карточке сессии",
+      "slice": "001-step-journal.md",
+      "goal": "В карточке сессии главного механика показана лента шагов, тревоги подсвечены.",
+      "criteria": [
+        "Лента строится по `GET /api/sessions/{id}/journal`",
+        "Запись `alert` в ленте подсвечена",
+        "Тексты интерфейса идут через i18n",
+        "Тесты vitest покрывают критерии задачи",
+        "npm run lint, npm run build и npm test проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T3",
+        "T4"
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "Цена шага и доля кэша",
+      "slice": "002-cost-calculation.md",
+      "goal": "Цена шага LLM и вызова ML через общий расчёт спеки `access-and-subscription`, доля входа из кэша.",
+      "criteria": [
+        "Цена шага LLM считается по `LimitsConfig` (`config/limits.py` и `config/limits.yaml` совпадают с веткой `access-and-subscription` побайтно) по той же формуле, что `llm_cost` этой ветки",
+        "При наличии `usage.cost` цена шага равна ему, без него считается по `llm_price` из `config/limits.yaml`",
+        "Цена вызова ML равна `ml_call_price` из `config/limits.yaml`",
+        "Доля входа из кэша считается по токенам шага",
+        "Дубль формулы `llm_cost` убирается после слияния ветки `access-and-subscription`: она не закоммичена, импортировать из неё нельзя",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": []
+    },
+    {
+      "id": "T7",
+      "title": "Накопленная цена в записях",
+      "slice": "002-cost-calculation.md",
+      "goal": "Записи журнала получают цену шага и накопленные цены.",
+      "criteria": [
+        "Запись шага и вызова содержит цену шага, накопленную за обращение и накопленную за сессию",
+        "Вызов ML добавляет `ml_call_price` к обеим накопленным ценам",
+        "Накопленная за обращение сбрасывается с новым обращением к агенту, за сессию — нет",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T2",
+        "T6"
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "Порог бюджета",
+      "slice": "002-cost-calculation.md",
+      "goal": "Тревога при превышении порога цены обращения.",
+      "criteria": [
+        "`step_budget_usd` добавлен в `LimitsConfig` и `config/limits.yaml` спеки `access-and-subscription`, по умолчанию 0.05 USD",
+        "Первое превышение накопленной ценой обращения порога пишет `alert` с `type=budget`",
+        "Тревога пишется один раз за обращение",
+        "Цикл после тревоги доходит до конца",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T3",
+        "T7"
+      ]
+    },
+    {
+      "id": "T9",
+      "title": "Расчёт метрик по журналам",
+      "slice": "003-cost-report.md",
+      "goal": "Функция считает метрики стоимости по журналам сессий.",
+      "criteria": [
+        "Цена сессии — сумма цен шагов и вызовов ML сессии",
+        "Цена ответа агента — сумма цен шагов одного обращения",
+        "Доля входа из кэша — токены из кэша к токенам входа по шагам",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T7"
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "Скрипт cost_report.py",
+      "slice": "003-cost-report.md",
+      "goal": "Скрипт печатает таблицу стоимости по журналам демо-прогонов.",
+      "criteria": [
+        "`backend/scripts/cost_report.py` печатает в консоль среднюю цену сессии, цену ответа и долю кэша по прогонам С1, С2, С3",
+        "Скрипт печатает строку хостинга: `monthly_machine_usd` / `expected_diagnostics_per_month` из `config/limits.yaml`",
+        "README скрипт не правит",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T9"
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "Цены в README",
+      "slice": "003-cost-report.md",
+      "goal": "Цифры стоимости цикла внесены в README после живых прогонов.",
+      "criteria": [
+        "В README есть средняя цена цикла по прогонам демо-сценариев и доля входа из кэша",
+        "В README есть отдельная строка про хостинг и эмбеддинги на CPU",
+        "Цифры совпадают с выводом `cost_report.py`"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T10"
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "API сводки стоимости",
+      "slice": "003-cost-report.md",
+      "goal": "`GET /api/cost/summary` для экрана главного механика.",
+      "criteria": [
+        "`GET /api/cost/summary` отдаёт цену сессии, цену ответа и долю кэша по всем сессиям на расчёте T9",
+        "Доступ только главному механику, иначе 403: проверка роли берётся из `app.state.require_chief` (слой доступа спеки `access-and-subscription`), своей проверки нет; пока слой не подключён, отказ для всех; после слияния той ветки зависимость заменяется её `require_chief`",
+        "Тесты pytest покрывают критерии задачи",
+        "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T9"
+      ]
+    }
+  ]
+}

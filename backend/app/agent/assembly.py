@@ -7,6 +7,7 @@ from app.agent.loop import AgentLoop, AgentResult, Llm
 from app.agent.tools import ToolContext, build_registry
 from app.agent.verdict import finalize_verdict
 from app.config.agent import AgentConfig
+from app.journal.recorder import Journal
 from app.llm.types import Message
 
 
@@ -22,10 +23,11 @@ def build_agent(
     texts: dict[str, str],
     config: AgentConfig,
     today: Callable[[], date] = date.today,
+    journal: Journal | None = None,
 ) -> AgentEntry:
     """Агент одной сессии: цикл, инструменты и сборщик контекста за одним входом."""
     registry = build_registry(tool_context)
-    loop = AgentLoop(llm, registry, config.max_steps, texts["agent.step_limit"])
+    loop = AgentLoop(llm, registry, config.max_steps, texts["agent.step_limit"], journal)
     prompt = system_prompt(texts, config)
 
     def build_messages(history: list[Message], user_message: Message) -> list[Message]:
