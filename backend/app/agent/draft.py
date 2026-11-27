@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, StringConstraints, create_model
 
 from app.agent.tools import Tool, ToolContext, ToolError
 from app.config.ticket_template import TicketTemplate
-from app.db.checks import last_valid_check, stored_result
+from app.db.checks import last_ticketable_check, stored_result
 from app.db.models import DiagnosticSession
 from app.db.sessions import SessionClosedError
 from app.db.tickets import NoValidCheckError, save_draft
@@ -64,7 +64,7 @@ def ticket_draft_tool(template: TicketTemplate) -> Tool:
         """Только черновик: отправка заявки доступна механику по второй кнопке, не модели."""
         with context.session_factory() as db:
             session = db.get(DiagnosticSession, context.session_id)
-            check = last_valid_check(db, session)
+            check = last_ticketable_check(db, session)
             if check is None:
                 raise ToolError(
                     "в сессии нет валидной проверки",

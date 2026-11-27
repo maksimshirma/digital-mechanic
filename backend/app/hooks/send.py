@@ -3,8 +3,9 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.agent.kind import INSUFFICIENT_SCENARIOS
 from app.config.ticket_template import TicketTemplate
-from app.db.checks import last_valid_check, stored_result
+from app.db.checks import last_ticketable_check, stored_result
 from app.db.models import DiagnosticSession, Draft
 from app.db.search import get_journal
 from app.hooks.alerts import HookAlerts
@@ -45,14 +46,16 @@ def check_ticket(
     if draft.first_confirmed_at is None or draft.second_confirmed_at is None:
         codes.append("not_confirmed")
 
-    check = last_valid_check(db, session)
+    check = last_ticketable_check(db, session)
     result = stored_result(check) if check else None
     if check is None or (result is not None and result.ticket == "none"):
         codes.append("ticket_not_allowed")
     if check is None or fields.get("anomaly_type") != check.ml_response.get("anomaly_type"):
         codes.append("anomaly_mismatch")
 
-    if not _references_ok(fields.get("references"), found_references):
+    # Без данных в руководстве ссылок нет и быть не может: S14, S19, S20
+    no_references_ok = result is not None and result.scenario in INSUFFICIENT_SCENARIOS
+    if not _references_ok(fields.get("references"), found_references, no_references_ok):
         codes.append("reference_not_found")
     if not _edit_ok(fields):
         codes.append("invalid_edit")
@@ -67,8 +70,10 @@ def check_ticket(
     return [Violation(code, texts[f"ticket.violation.{code}"].format(**params)) for code in codes]
 
 
-def _references_ok(references: object, found: set[Reference] | None) -> bool:
-    if not isinstance(references, list) or not references:
+def _references_ok(
+    references: object, found: set[Reference] | None, empty_ok: bool = False
+) -> bool:
+    if not isinstance(references, list) or (not references and not empty_ok):
         return False
     pairs = []
     for reference in references:

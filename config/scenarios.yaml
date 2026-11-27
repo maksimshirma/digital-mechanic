@@ -29,11 +29,11 @@ scenarios:
   S10: {action: scenario.S10.action, ticket: offer, urgency: high, notify_chief: false}
   S11: {action: scenario.S11.action, ticket: offer, urgency: medium, notify_chief: false}
   S13: {action: scenario.S13.action, ticket: offer_with_warning, urgency: by_score, notify_chief: false, ticket_warning: scenario.S13.ticket_warning}
-  S14: {action: scenario.S14.action, ticket: none, urgency: none, notify_chief: false}
+  S14: {action: scenario.S14.action, ticket: offer, urgency: medium, notify_chief: false}
   S15: {action: scenario.S15.action, ticket: by_result, urgency: by_result, notify_chief: false}
   S16: {action: scenario.S16.action, ticket: offer, urgency: high, notify_chief: false}
   S17: {action: scenario.S17.action, ticket: offer, urgency: bump, notify_chief: false}
-  S19: {action: scenario.S19.action, ticket: none, urgency: none, notify_chief: true}
+  S19: {action: scenario.S19.action, ticket: offer, urgency: medium, notify_chief: true}
   S20: {action: scenario.S20.action, ticket: offer, urgency: by_score, notify_chief: false}
   S30: {action: scenario.S30.action, ticket: none, urgency: none, notify_chief: false}
   S40: {action: scenario.S40.action, ticket: none, urgency: none, notify_chief: false}

@@ -59,7 +59,7 @@ def test_s0063_repeat_with_low_confidence_gives_s14(engine):
 
     result = engine.decide(S0063, DIESEL_536, history)
 
-    assert (result.scenario, result.ticket, result.urgency) == ("S14", "none", None)
+    assert (result.scenario, result.ticket, result.urgency) == ("S14", "offer", "medium")
     assert result.modifiers == ("S15",)
 
 
@@ -70,7 +70,7 @@ def test_s0063_repeat_with_low_confidence_gives_s14(engine):
 def test_code_not_for_fuel_gives_s19(engine, response, card):
     result = engine.decide(response, card, [])
 
-    assert (result.scenario, result.ticket, result.urgency) == ("S19", "none", None)
+    assert (result.scenario, result.ticket, result.urgency) == ("S19", "offer", "medium")
     assert result.notify_chief is True
     assert result.action == "scenario.S19.action"
 

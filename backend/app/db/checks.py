@@ -59,8 +59,8 @@ def add_check(
         checked_at=utcnow(),
     )
     db.add(check)
-    if is_valid(check):
-        # Заявка строится по последней валидной проверке: черновик старой проверки не нужен
+    if is_ticketable(check):
+        # Заявка строится по последней проверке для заявки: черновик старой проверки не нужен
         db.execute(delete(Draft).where(Draft.session_id == session.id))
     db.commit()
     return check
@@ -89,3 +89,21 @@ def last_valid_check(db: Session, session: DiagnosticSession) -> Check | None:
         .order_by(Check.checked_at.desc(), Check.id.desc())
     )
     return next((check for check in checks if is_valid(check)), None)
+
+
+def is_ticketable(check: Check) -> bool:
+    """Проверка, по которой можно строить заявку: любая, кроме `check_failed`.
+
+    В отличие от валидной включает S19: «данных недостаточно» тоже ведёт к дефектовке.
+    """
+    return check.ml_response.get("status") != CHECK_FAILED
+
+
+def last_ticketable_check(db: Session, session: DiagnosticSession) -> Check | None:
+    """Проверка, к которой привязаны черновик и заявка."""
+    checks = db.scalars(
+        select(Check)
+        .where(Check.session_id == session.id)
+        .order_by(Check.checked_at.desc(), Check.id.desc())
+    )
+    return next((check for check in checks if is_ticketable(check)), None)

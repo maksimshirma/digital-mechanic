@@ -229,3 +229,14 @@ def test_unexpected_exception_becomes_error_text(factory):
 
     assert observation.is_error
     assert "Не повторять тот же вызов" in parse(observation.text)["hint"]
+
+
+@pytest.mark.parametrize("changes", [{"status": "normal"}, {"status": "check_failed"}])
+def test_draft_is_refused_for_normal_and_failed_checks(factory, changes):
+    context = make_context(factory, ml_outcome=ok(**changes))
+    registry = build_registry(context)
+    call(registry, "run_diagnostics")
+
+    observation = call(registry, "prepare_ticket_draft", {"conclusion": "x", "operations": ["y"]})
+
+    assert observation.is_error and count(factory, Draft) == 0

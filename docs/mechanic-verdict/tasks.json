@@ -130,7 +130,7 @@
         "Просьба о заявке в чате при normal и failed отклоняется кодом",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2"
       ]
@@ -148,7 +148,7 @@
         "Заявка уходит только после двух подтверждений",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T4",
         "T8"

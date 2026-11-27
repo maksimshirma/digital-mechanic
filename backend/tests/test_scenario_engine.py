@@ -79,7 +79,7 @@ def test_medium_confidence_gives_s13_by_score(engine, score, urgency):
 def test_low_confidence_gives_s14(engine):
     result = engine.decide(check("S-1", "anomaly", "F01", 0.4, 0.9), DIESEL_236, [])
 
-    assert (result.scenario, result.ticket, result.urgency) == ("S14", "none", None)
+    assert (result.scenario, result.ticket, result.urgency) == ("S14", "offer", "medium")
 
 
 def test_warning_lowers_confidence_one_level(engine):
