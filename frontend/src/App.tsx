@@ -1,23 +1,50 @@
-import { useTranslation } from 'react-i18next'
-import './App.css'
-import { useHealth } from './useHealth.ts'
+import { Box, CircularProgress, CssBaseline, ThemeProvider } from '@mui/material'
+import { useCallback, useEffect, useState } from 'react'
+import { setUnauthorizedHandler } from './api/client.ts'
+import { fetchRole, logout } from './auth/auth.ts'
+import { LoginScreen } from './auth/LoginScreen.tsx'
+import { MechanicApp } from './mechanic/MechanicApp.tsx'
+import { theme } from './theme.ts'
+
+type Auth = 'checking' | 'guest' | 'signed-in'
 
 function App() {
-  const { t } = useTranslation()
-  const { status, retry } = useHealth()
+  const [auth, setAuth] = useState<Auth>('checking')
+
+  const check = useCallback(() => {
+    fetchRole().then(
+      (role) => setAuth(role ? 'signed-in' : 'guest'),
+      // Сервер недоступен: показываем вход, ошибку покажет попытка входа
+      () => setAuth('guest'),
+    )
+  }, [])
+
+  useEffect(() => {
+    // 401 на любом запросе возвращает на вход
+    setUnauthorizedHandler(() => setAuth('guest'))
+    check()
+  }, [check])
+
+  async function signOut() {
+    try {
+      await logout()
+    } catch {
+      // Выход локальный, даже если сервер не ответил
+    }
+    setAuth('guest')
+  }
 
   return (
-    <main className="shell">
-      <h1 className="shell__title">{t('shell.title')}</h1>
-      <p className={`shell__health shell__health--${status}`} role="status">
-        {t('shell.health.label')}: {t(`shell.health.${status}`)}
-      </p>
-      {status === 'unavailable' && (
-        <button type="button" className="shell__retry" onClick={retry}>
-          {t('shell.health.retry')}
-        </button>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      {auth === 'checking' && (
+        <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}>
+          <CircularProgress aria-label="loading" />
+        </Box>
       )}
-    </main>
+      {auth === 'guest' && <LoginScreen onLoggedIn={() => setAuth('signed-in')} />}
+      {auth === 'signed-in' && <MechanicApp onLogout={signOut} />}
+    </ThemeProvider>
   )
 }
 

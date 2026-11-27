@@ -1,59 +1,110 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { apiJson } from './api/client.ts'
 import App from './App.tsx'
-import { HEALTH_TIMEOUT_MS } from './health.ts'
 import './i18n.ts'
 import ru from './locales/ru.json'
-
-function okResponse() {
-  return new Response(JSON.stringify({ status: 'ok' }), { status: 200 })
-}
+import { calls, empty, json, mockApi } from './test/fetchMock.ts'
 
 afterEach(() => {
+  cleanup()
   vi.unstubAllGlobals()
-  vi.useRealTimers()
 })
 
-test('shows the title from the dictionary and a working backend', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse()))
+const mechanicRoutes = [
+  { path: '/api/vehicles', reply: () => json([]) },
+  { path: '/api/demo', reply: () => json({ available: false, on: false }) },
+]
+
+async function signIn() {
+  fireEvent.change(await screen.findByLabelText(ru.login.code), { target: { value: 'demo' } })
+  fireEvent.click(screen.getByRole('button', { name: ru.login.submit }))
+}
+
+test('without a cookie the login screen opens', async () => {
+  mockApi([{ path: '/api/auth/me', reply: () => json({ detail: 'no' }, 401) }])
 
   render(<App />)
 
-  expect(screen.getByRole('heading').textContent).toBe(ru.shell.title)
-  expect(await screen.findByText(new RegExp(ru.shell.health.ok))).toBeTruthy()
+  expect(await screen.findByRole('button', { name: ru.login.submit })).toBeTruthy()
 })
 
-test('shows unavailable and retries on click', async () => {
-  const fetchMock = vi
-    .fn()
-    .mockRejectedValueOnce(new TypeError('network'))
-    .mockResolvedValueOnce(okResponse())
-  vi.stubGlobal('fetch', fetchMock)
+test('a correct code opens vehicle choice', async () => {
+  let signedIn = false
+  mockApi([
+    { path: '/api/auth/me', reply: () => (signedIn ? json({ role: 'mechanic' }) : json({}, 401)) },
+    {
+      method: 'POST',
+      path: '/api/auth/login',
+      reply: () => {
+        signedIn = true
+        return empty()
+      },
+    },
+    ...mechanicRoutes,
+  ])
 
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: ru.shell.health.retry }))
+  await signIn()
 
-  expect(await screen.findByText(new RegExp(ru.shell.health.ok))).toBeTruthy()
-  expect(fetchMock).toHaveBeenCalledTimes(2)
+  expect(await screen.findByRole('heading', { name: ru.steps.vehicle })).toBeTruthy()
 })
 
-test('a hanging request becomes unavailable after the timeout', async () => {
-  vi.useFakeTimers()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(
-      (_url: string, init: RequestInit) =>
-        new Promise((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')))
-        }),
-    ),
-  )
+test('a wrong code shows an error and keeps the login screen', async () => {
+  mockApi([
+    { path: '/api/auth/me', reply: () => json({}, 401) },
+    { method: 'POST', path: '/api/auth/login', reply: () => json({ detail: 'x' }, 401) },
+  ])
 
   render(<App />)
-  expect(screen.getByText(new RegExp(ru.shell.health.checking))).toBeTruthy()
+  await signIn()
+
+  expect(await screen.findByText(ru.login.wrong)).toBeTruthy()
+})
+
+test('too many attempts show the wait time', async () => {
+  mockApi([
+    { path: '/api/auth/me', reply: () => json({}, 401) },
+    {
+      method: 'POST',
+      path: '/api/auth/login',
+      reply: () => json({ detail: 'x' }, 429, { 'Retry-After': '42' }),
+    },
+  ])
+
+  render(<App />)
+  await signIn()
+
+  expect(await screen.findByText(/42/)).toBeTruthy()
+})
+
+test('logout returns to the login screen', async () => {
+  const mock = mockApi([
+    { path: '/api/auth/me', reply: () => json({ role: 'mechanic' }) },
+    { method: 'POST', path: '/api/auth/logout', reply: () => empty() },
+    ...mechanicRoutes,
+  ])
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: ru.shell.menu }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: ru.shell.logout }))
+
+  expect(await screen.findByRole('button', { name: ru.login.submit })).toBeTruthy()
+  expect(calls(mock, 'POST', '/api/auth/logout')).toHaveLength(1)
+})
+
+test('401 on any request returns to the login screen', async () => {
+  mockApi([
+    { path: '/api/auth/me', reply: () => json({ role: 'mechanic' }) },
+    { path: '/api/anything', reply: () => json({ detail: 'x' }, 401) },
+    ...mechanicRoutes,
+  ])
+
+  render(<App />)
+  await screen.findByRole('heading', { name: ru.steps.vehicle })
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(HEALTH_TIMEOUT_MS)
+    await apiJson('/anything').catch(() => undefined)
   })
 
-  expect(screen.getByText(new RegExp(ru.shell.health.unavailable))).toBeTruthy()
+  expect(await screen.findByRole('button', { name: ru.login.submit })).toBeTruthy()
 })

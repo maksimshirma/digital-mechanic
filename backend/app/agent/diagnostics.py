@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.adapters.post import run_diagnosis
+from app.adapters.post import Diagnosis, run_diagnosis
 from app.adapters.result import Failure, Ok
 from app.agent.search import UnavailableSearch
 from app.agent.tools import Tool, ToolContext, ToolError
@@ -39,7 +39,13 @@ def past_checks(db: Session, vehicle_id: str) -> list[PastCheck]:
 
 async def run_diagnostics(context: ToolContext, _: NoArgs) -> dict:
     vehicle_id = context.card.vehicle_id
-    diagnosis = await run_diagnosis(context.adapters.post, context.adapters.ml, vehicle_id)
+    manual = context.manual_check
+    if manual is not None:
+        # Демо-режим: выбранная проверка уходит в ML, прогресс поста не меняется
+        result = await context.adapters.ml.diagnose(vehicle_id, manual.session_id)
+        diagnosis = Diagnosis(check=manual, result=result)
+    else:
+        diagnosis = await run_diagnosis(context.adapters.post, context.adapters.ml, vehicle_id)
     if diagnosis.exhausted:
         raise ToolError(
             "записанных проверок этого ТС больше нет",

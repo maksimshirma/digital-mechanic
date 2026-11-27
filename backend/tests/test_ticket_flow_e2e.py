@@ -29,6 +29,7 @@ from tests.agent_fixtures import (
     TICKET_TEMPLATE,
     FakeSearch,
     ScriptedLlm,
+    add_stand_photo,
     button_script,
     calls,
     make_adapters,
@@ -87,7 +88,9 @@ def env(tmp_path):
                 status=DocumentStatus.READY,
             )
         )
-        public_id = create_session(db, CAR).public_id
+        session = create_session(db, CAR)
+        add_stand_photo(db, session, tmp_path / "uploads")
+        public_id = session.public_id
         db.commit()
     yield app, state, factory, public_id
     engine.dispose()
