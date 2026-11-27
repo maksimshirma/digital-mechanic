@@ -53,7 +53,7 @@ def test_diagnostics_returns_scenario_and_saves_the_check(factory):
     assert "scenario" not in data and "S11" not in observation.text
     assert data["constraints"]["ticket"] == "offer"
     assert data["constraints"]["action_text"].startswith("Отклонение")
-    assert set(data["constraints"]) == {"action_text", "ticket", "urgency"}
+    assert set(data["constraints"]) == {"kind", "action_text", "ticket", "urgency"}
     assert context.decisions[-1].scenario == "S11"  # пример контракта: score 0.76, conf 0.73
     assert data["ml"]["anomaly_type"] == "F08"
     assert count(factory, Check) == 1

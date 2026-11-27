@@ -11,7 +11,7 @@
         "Ответ не по схеме вида отклоняется валидацией",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -27,7 +27,7 @@
         "Признак subscription_limit сохранён",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
@@ -43,7 +43,7 @@
         "Вердикт по SSE приходит в новом формате, старых блоков нет",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1",
         "T2"

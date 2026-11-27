@@ -29,7 +29,8 @@ def diagnostics(scenario: str, status="anomaly", urgency="medium", **extra) -> d
         }
     }
     # Сбой внешней системы приходит без ответа ML
-    data.update(extra or {"ml": {"status": status, "anomaly_type": "F08"}})
+    ml = {"status": status, "anomaly_type": "F08", "anomaly_title": "Форсунки", "confidence": 0.73}
+    data.update(extra or {"ml": ml})
     # Код сценария модель не видит: он лежит рядом с сообщением и идёт в вердикт через `facts`
     return {
         "role": "tool",
@@ -58,54 +59,132 @@ def verdict(text=VERDICT_JSON, messages=None, facts=None):
     return make_verdict(text, messages, TEXTS, facts or facts_of(messages))
 
 
-def test_code_block_comes_from_scenario_and_agent_blocks_from_model():
+def test_anomaly_has_code_block_from_scenario_and_agent_fields_from_model():
     result = verdict()
 
-    assert result.code.status == "yellow" and not hasattr(result.code, "scenario")
-    assert result.code.action == "Действие S11" and result.code.urgency == "medium"
-    assert result.agent.observations == ["Жёсткая работа"]
-    assert result.agent.hypotheses == ["Топливоподача"]
-    assert result.agent.checks == ["Проверить форсунки"]
-    assert result.agent.repair == ["Дефектовка"]
-    assert result.agent.sources[0].document == "ЯМЗ-236М2" and result.agent.sources[0].page == 12
-    assert result.agent.limitations == []
+    assert result.code.kind == "anomaly" and result.code.status == "yellow"
+    assert not hasattr(result.code, "scenario")
+    assert result.code.headline == "Выявлено отклонение в работе двигателя: Форсунки."
+    assert result.code.title == "Форсунки" and result.code.urgency == "medium"
+    assert result.code.confidence == 73 and not result.code.low_confidence
+    agent = result.agent
+    assert agent.signs == ["Жёсткая работа"] and agent.causes == ["Топливоподача"]
+    assert agent.risks == ["Износ"] and agent.usage == ["Ехать можно"]
+    assert agent.repair == ["Проверить форсунки"]
+    assert agent.sources[0].document == "ЯМЗ-236М2" and agent.sources[0].page == 12
+    assert agent.limitations == [TEXTS["verdict.no_data"]]
+
+
+def test_title_falls_back_to_fault_dictionary_without_a_code_in_text():
+    ml = {"status": "anomaly", "anomaly_type": "F08", "anomaly_title": "", "confidence": 0.7}
+    messages = [diagnostics("S11", ml=ml), search()]
+
+    code = verdict(messages=messages).code
+
+    assert code.title == TEXTS["fault.F08"] and "F08" not in code.headline
 
 
 @pytest.mark.parametrize(
-    ("messages", "color"),
+    ("messages", "kind", "color"),
     [
-        ([diagnostics("S10", urgency="high"), search()], "red"),
-        ([diagnostics("S00", status="normal", urgency=None)], "green"),
-        ([diagnostics("S30", status="check_failed", urgency=None)], "gray"),
-        ([diagnostics("S42", urgency=None, failure={"reason": "ML"})], "gray"),
-        ([diagnostics("S14", urgency=None)], "gray"),
+        ([diagnostics("S10", urgency="high"), search()], "anomaly", "red"),
+        ([diagnostics("S11"), search()], "anomaly", "yellow"),
+        ([diagnostics("S00", status="normal", urgency=None)], "normal", "green"),
+        ([diagnostics("S30", status="check_failed", urgency=None)], "failed", "gray"),
+        ([diagnostics("S42", urgency=None, failure={"reason": "ML"})], "failed", "gray"),
+        ([diagnostics("S14", urgency=None)], "insufficient", "gray"),
+        ([diagnostics("S19", urgency=None)], "insufficient", "gray"),
+        ([diagnostics("S20", urgency=None)], "insufficient", "gray"),
     ],
 )
-def test_status_color_follows_scenario_result(messages, color):
-    text = VERDICT_JSON if any("passages" in m["content"] for m in messages) else "{}"
+def test_kind_and_color_come_from_code(messages, kind, color):
+    texts = {
+        "normal": '{"recommendations": ["Можно"]}',
+        "anomaly": VERDICT_JSON,
+        "insufficient": "{}",
+        "failed": "не читается",
+    }
 
-    assert verdict(text, messages).code.status == color
+    result = verdict(texts[kind], messages)
+
+    assert (result.code.kind, result.code.status) == (kind, color)
+
+
+@pytest.mark.parametrize(
+    ("kind", "fields"),
+    [
+        ("normal", {"recommendations", "limitations", "sources"}),
+        ("anomaly", {"signs", "causes", "risks", "usage", "repair", "limitations", "sources"}),
+        ("insufficient", {"limitations"}),
+        ("failed", set()),
+    ],
+)
+def test_every_kind_has_its_full_set_of_fields(kind, fields):
+    messages = {
+        "normal": [diagnostics("S00", status="normal", urgency=None)],
+        "anomaly": [diagnostics("S11"), search()],
+        "insufficient": [diagnostics("S20", urgency=None)],
+        "failed": [diagnostics("S30", status="check_failed", urgency=None)],
+    }[kind]
+    text = VERDICT_JSON if kind == "anomaly" else "{}"
+
+    agent = verdict(text, messages).agent.model_dump()
+
+    assert set(agent) == fields
+    assert all(agent[name] for name in fields if name != "sources")
+
+
+def test_empty_field_says_there_is_no_data():
+    result = verdict("{}", [diagnostics("S00", status="normal", urgency=None)])
+
+    assert result.agent.recommendations == [TEXTS["verdict.no_data"]]
+    assert result.agent.sources == []
+
+
+def test_confidence_is_ml_confidence_in_percent_and_low_one_is_flagged():
+    ml = {"status": "anomaly", "anomaly_type": "F02", "anomaly_title": "Масло", "confidence": 0.41}
+    # S16 главный, базовый S14: уверенность низкая, вывод есть
+    messages = [diagnostics("S16", urgency="high", ml=ml), search()]
+    facts = SessionFacts(DIESEL_236, scenario=replace(stored("S16"), base="S14", urgency="high"))
+
+    code = verdict(messages=messages, facts=facts).code
+
+    assert code.confidence == 41 and code.low_confidence and code.kind == "anomaly"
+
+
+def test_failed_verdict_ignores_the_model_text_and_has_no_fields():
+    messages = [diagnostics("S30", status="check_failed", urgency=None)]
+
+    result = verdict("модель написала не json", messages)
+
+    assert result.code.kind == "failed" and result.code.retry_record
+    assert result.code.confidence is None and result.agent.model_dump() == {}
 
 
 def test_model_cannot_set_code_block_fields():
-    text = json.dumps({"status": "green", "observations": []})
+    text = json.dumps({"status": "green", "signs": []})
 
     with pytest.raises(InvalidVerdict, match="не по схеме"):
         verdict(text)
 
 
-@pytest.mark.parametrize("text", ["не json", "[]", '{"observations": "строка"}'])
+@pytest.mark.parametrize("text", ["не json", "[]", '{"signs": "строка"}'])
 def test_invalid_model_answer_is_not_a_verdict(text):
     with pytest.raises(InvalidVerdict):
         verdict(text)
 
 
 def test_fenced_json_is_accepted():
-    assert parse_blocks(f"```json\n{VERDICT_JSON}\n```").observations == ["Жёсткая работа"]
+    assert parse_blocks(f"```json\n{VERDICT_JSON}\n```", "anomaly").signs == ["Жёсткая работа"]
+
+
+def test_fields_of_another_kind_are_not_a_valid_answer():
+    with pytest.raises(InvalidVerdict, match="не по схеме"):
+        verdict('{"recommendations": ["x"]}')
 
 
 def test_anomaly_needs_at_least_one_reference():
-    text = json.dumps({"observations": ["x"]})
+    text = json.dumps({"signs": ["x"]})
 
     with pytest.raises(InvalidVerdict, match="хотя бы одна ссылка"):
         verdict(text)
@@ -115,7 +194,7 @@ def test_anomaly_needs_at_least_one_reference():
 def test_scenarios_without_manual_data_need_no_reference(scenario):
     text = json.dumps({"limitations": ["данных недостаточно"]})
 
-    assert verdict(text, [diagnostics(scenario, urgency=None)]).agent.sources == []
+    assert verdict(text, [diagnostics(scenario, urgency=None)]).code.kind == "insufficient"
 
 
 def test_normal_check_needs_no_reference():
@@ -139,7 +218,7 @@ def test_without_diagnostics_in_cycle_scenario_comes_from_session_facts():
 
     result = verdict(messages=[search()], facts=facts)
 
-    assert result.code.action.startswith("Отклонение")
+    assert result.code.kind == "anomaly" and result.code.headline.startswith("Выявлено отклонение")
     assert not hasattr(result.code, "scenario")
 
 
@@ -189,7 +268,7 @@ def test_finalize_puts_verdict_into_result():
     final = asyncio.run(finalize_verdict(result_with(VERDICT_JSON), llm, TEXTS, facts_of(MESSAGES)))
 
     assert "scenario" not in final.verdict["code"]
-    assert final.text == "Действие S11"
+    assert final.text == "Выявлено отклонение в работе двигателя: Форсунки."
     assert llm.requests == []  # исправление не понадобилось
 
 
@@ -214,3 +293,15 @@ def test_second_invalid_answer_is_rejected_and_never_returned():
 
     assert error.value.message == "Не удалось сформировать вердикт, повторите."
     assert len(llm.requests) == 1
+
+
+def test_model_sees_the_kind_in_constraints_of_session_facts():
+    from datetime import date
+
+    from app.agent.context import facts_text
+
+    facts = SessionFacts(DIESEL_236, check=ml_body(), scenario=stored("S11"))
+
+    text = facts_text(facts, date(2026, 1, 1), TEXTS)
+
+    assert '"kind": "anomaly"' in text and "S11" not in text

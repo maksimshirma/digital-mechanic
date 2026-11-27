@@ -200,10 +200,11 @@ def test_verdict_hook_regeneration_and_extra_steps_are_in_the_journal(env):
     app, state, factory, sid = env
     wrong = json.dumps(
         {
-            "observations": ["Жёсткая работа"],
-            "hypotheses": [],
-            "checks": ["Давление не менее 0,9 МПа"],
-            "repair": ["Дефектовка"],
+            "signs": ["Жёсткая работа"],
+            "causes": [],
+            "risks": [],
+            "usage": [],
+            "repair": ["Давление не менее 0,9 МПа"],
             "sources": [{"document": "ЯМЗ-236М2", "page": 12}],
             "limitations": [],
         },
@@ -216,7 +217,7 @@ def test_verdict_hook_regeneration_and_extra_steps_are_in_the_journal(env):
     )
 
     verdict = events["text"]["verdict"]
-    assert verdict["agent"]["checks"] == [TEXTS["hook.insufficient"]]
+    assert verdict["agent"]["repair"] == [TEXTS["hook.insufficient"]]
     entries = journal(factory, sid)
     alerts = [e["text"] for e in entries if e["kind"] == "alert"]
     assert len(alerts) == 2 and alerts[0].startswith("Вердикт не прошёл хук")

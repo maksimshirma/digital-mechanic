@@ -12,6 +12,7 @@ from app.db.bootstrap import prepare_database
 from app.db.models import Draft
 from app.llm.client import LlmUnavailable
 from tests.agent_fixtures import (
+    NORMAL_JSON,
     VERDICT_JSON,
     FakeSearch,
     ScriptedLlm,
@@ -129,7 +130,7 @@ def test_scenario_without_ticket_does_not_request_a_draft(factory):
     normal = ok(
         status="normal", anomaly_type=None, anomaly_title=None, anomaly_score=0.05, confidence=0.81
     )
-    llm = ScriptedLlm(*button_script())
+    llm = ScriptedLlm(*button_script(NORMAL_JSON))
 
     result = run_button(factory, llm, ml_outcome=normal)
 
@@ -165,7 +166,7 @@ def test_s13_offer_carries_warning_text_and_checks_from_verdict(factory):
 
     assert "scenario" not in verdict["code"]
     assert verdict["ticket"]["warning"] == TEXTS["scenario.S13.ticket_warning"]
-    assert verdict["ticket"]["checks"] == verdict["agent"]["checks"] == ["Проверить форсунки"]
+    assert verdict["ticket"]["checks"] == verdict["agent"]["repair"] == ["Проверить форсунки"]
     assert verdict["ticket"]["offer"] is True
 
 

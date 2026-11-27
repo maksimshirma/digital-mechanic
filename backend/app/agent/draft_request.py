@@ -54,7 +54,8 @@ def ticket_block(
 ) -> dict:
     """Предложение заявки в вердикте: считает код, фразы и предупреждение — из словаря.
 
-    `checks` — проверки из блока агента; нужны там, где заявку предлагают с предупреждением.
+    `checks` — проверки и действия по ремонту из полей агента; нужны там, где заявку предлагают
+    с предупреждением.
     """
     if scenario is None or scenario.ticket == "none":
         return {"offer": False, "warning": None, "checks": [], "draft_ready": False}
@@ -63,7 +64,7 @@ def ticket_block(
         "offer": True,
         "message": texts["ticket.offer"],
         "warning": warning,
-        "checks": list(verdict["agent"]["checks"]) if warning else [],
+        "checks": list(verdict["agent"].get("repair", [])) if warning else [],
         "draft_ready": draft_ready,
     }
 

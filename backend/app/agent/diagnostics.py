@@ -70,7 +70,8 @@ async def run_diagnostics(context: ToolContext, _: NoArgs) -> dict:
                     "сессия завершена", "Попросить механика начать новую сессию."
                 ) from None
     context.decisions.append(scenario)
-    observation: dict = {"constraints": constraints_of(scenario, context.texts)}
+    ml_status = outcome.get("status") if isinstance(outcome, dict) else None
+    observation: dict = {"constraints": constraints_of(scenario, context.texts, ml_status)}
     if isinstance(outcome, Failure):
         observation["failure"] = {"reason": outcome.reason}
     else:

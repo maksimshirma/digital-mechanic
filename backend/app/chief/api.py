@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 
 from app.access.guard import require_chief
+from app.agent.kind import verdict_kind
 from app.agent.verdict import status_color
 from app.db.checks import is_valid, stored_result
 from app.db.history import vehicle_history
@@ -102,8 +103,9 @@ def session_summary(session_id: str, request: Request) -> dict:
         verdict = None
         if check is not None:
             urgency = result.urgency if result else None
+            kind = verdict_kind(result.scenario if result else "", check.ml_response.get("status"))
             verdict = {
-                "status": status_color(urgency, check.ml_response.get("status")),
+                "status": status_color(kind, urgency),
                 "action": result.action if result else None,
             }
         return {
