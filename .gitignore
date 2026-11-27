@@ -18,6 +18,8 @@ dist/
 data/manuals/
 data/index/
 data/uploads/
+data/eval/
+data/eval150/
 *.db
 *.sqlite
 

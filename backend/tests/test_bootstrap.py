@@ -3,6 +3,7 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select
 
+from app.config.manuals import RagConfig
 from app.db.bootstrap import DEFAULT_SUBSCRIBER_ID, prepare_database
 from app.db.models import Subscriber
 
@@ -45,3 +46,14 @@ def test_app_startup_runs_migrations_and_seeds_subscriber():
 
     assert subscriber.id == DEFAULT_SUBSCRIBER_ID
     assert subscriber.limit_usd == config.settings.subscription_limit_usd
+
+
+def test_app_startup_connects_hybrid_search_with_config_settings():
+    from app.main import app, config
+    from app.rag.search import HybridManualSearch
+
+    with TestClient(app):
+        search = app.state.manual_search
+
+    assert isinstance(search, HybridManualSearch) and search.available
+    assert search._settings.k == config.file("rag.yaml", RagConfig).top_k

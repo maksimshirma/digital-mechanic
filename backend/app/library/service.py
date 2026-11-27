@@ -338,6 +338,16 @@ class DocumentLibrary:
         path = self._dirs.figures / match.group(1) / f"{match.group(2)}.png"
         return path if path.is_file() else None
 
+    def searchable_documents(self, engine_model: str) -> dict[str, str]:
+        """Готовые неархивные документы двигателя: id -> название; поиск ищет только в них."""
+        with self._session_factory() as db:
+            documents = db.scalars(
+                select(Document).where(
+                    Document.status == DocumentStatus.READY, Document.archived.is_(False)
+                )
+            ).all()
+            return {d.id: d.title for d in documents if engine_model in d.engine_models}
+
     def documents(self) -> list[Document]:
         with self._session_factory() as db:
             documents = db.scalars(select(Document).order_by(Document.created_at)).all()

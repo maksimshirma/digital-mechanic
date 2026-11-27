@@ -23,6 +23,9 @@ class RagConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     embedding_model: str = Field(min_length=1)
+    # Порог на косинус вектора: ниже — «нет данных». Подбирается замером на тестовом наборе
+    similarity_threshold: float = Field(default=0.8, ge=0, le=1)
+    top_k: int = Field(default=5, ge=1)
 
 
 def check_manual_models(manuals: ManualsConfig, fleet_models: set[str]) -> list[str]:

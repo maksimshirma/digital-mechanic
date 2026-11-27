@@ -1,0 +1,1087 @@
+# Тестовый набор поиска и ответов по руководствам: 150 вопросов.
+# type: answer (ответ в руководстве двигателя ТС, doc/page — где он), trap (ответ только в
+#   руководстве другого двигателя, doc/page — там), no_answer (ответа нет, doc и page пусты).
+# kind (только у answer): norm — норматив с числом, procedure — процедура, can_drive — «можно ли ехать».
+# engine_model — двигатель ТС в сессии вопроса; doc — название документа из config/manuals.yaml;
+# page — страница PDF с 1; split: tune — подбор порога, k и нарезки, control — контроль.
+questions:
+- id: a-001
+  question: До какого значения может опуститься давление масла на номинальных оборотах у двигателя после длительной эксплуатации, чтобы работу ещё допускали?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 19
+  split: tune
+- id: a-002
+  question: В каких пределах должна быть температура охлаждающей жидкости у работающего ЯМЗ-236М2?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 19
+  split: control
+- id: a-003
+  question: Каким моментом затягивать гайки шпилек крепления головок цилиндров?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 23
+  split: tune
+- id: a-004
+  question: Каким моментом должны быть затянуты болты крепления осей коромысел?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 33
+  split: tune
+- id: a-005
+  question: Через сколько часов работы двигателя делать ТО-1?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 22
+  split: control
+- id: a-006
+  question: Сколько литров масла входит в систему смазки ЯМЗ-236М2 без радиатора?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 11
+  split: tune
+- id: a-007
+  question: Сколько часов длится обкатка нового двигателя?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 21
+  split: tune
+- id: a-008
+  question: Какой зазор между клапаном и коромыслом должен быть у ЯМЗ-236М2?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 12
+  split: tune
+- id: a-009
+  question: Какое давление в масляной системе должно быть на номинальных оборотах?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 12
+  split: control
+- id: a-010
+  question: Какой боковой зазор должен быть в зацеплении шестерен привода ТНВД?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 42
+  split: tune
+- id: a-011
+  question: С каким моментом затягивать колпачковую гайку центробежного маслоочистителя?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 233
+  split: tune
+- id: a-012
+  question: Какой минимальный зазор нужно обеспечить между болтами крепления маховика и передним диском?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 262
+  split: control
+- id: a-013
+  question: В каких пределах допускается менять зазор в клапанном механизме при замене деталей?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 43
+  split: tune
+- id: a-014
+  question: В каких пределах поддерживать температуру охлаждающей жидкости на выходе при стендовых испытаниях двигателя?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 46
+  split: tune
+- id: a-015
+  question: Через какое время можно повторить пуск, если двигатель не завёлся с первой попытки?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 18
+  split: control
+- id: a-016
+  question: Что делать, если после трёх попыток пуска двигатель так и не заработал?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 18
+  split: tune
+- id: a-017
+  question: Что делать, если после регулировки зазоров слышен стук клапанов?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 34
+  split: tune
+- id: a-018
+  question: Какое моторное масло заливать зимой, при температуре воздуха ниже +5?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 12
+  split: tune
+- id: a-019
+  question: Как правильно остановить двигатель после работы под нагрузкой?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 19
+  split: control
+- id: a-020
+  question: Можно ли продолжать работу, если давление масла на номинальных оборотах упало ниже 300 кПа?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 4
+  split: tune
+- id: a-021
+  question: Можно ли кратковременно работать при температуре охлаждающей жидкости 105 градусов?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 19
+  split: tune
+- id: a-022
+  question: Можно ли включать стартер, если двигатель ещё не остановился?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 4
+  split: control
+- id: a-023
+  question: Можно ли ехать, если сцепление пробуксовывает при полностью отпущенной педали?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 121
+  split: tune
+- id: a-024
+  question: Каким должно быть давление масла в магистрали прогретого ЯМЗ-536 на номинальных оборотах?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 49
+  split: tune
+- id: a-025
+  question: До какого давления масла допускается падение после длительной эксплуатации на номинальных и на минимальных оборотах?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 158
+  split: control
+- id: a-026
+  question: В каких пределах должна быть рабочая температура охлаждающей жидкости на выходе из двигателя?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 5
+  split: tune
+- id: a-027
+  question: При каком давлении масла система управления включает сигнал аварийного давления?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 158
+  split: tune
+- id: a-028
+  question: Сколько часов или километров длится обкатка нового двигателя?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 159
+  split: control
+- id: a-029
+  question: Когда нужно сделать первую замену масла?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 150
+  split: tune
+- id: a-030
+  question: Через сколько часов или километров выполняется ТО-2?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 160
+  split: tune
+- id: a-031
+  question: При какой температуре начинает открываться основной клапан термостата?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 123
+  split: tune
+- id: a-032
+  question: Сколько минут занимает подготовка двигателя к пуску с подогревателем?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 157
+  split: control
+- id: a-033
+  question: Какой зазор между траверсой и коромыслом у впускных и выпускных клапанов ЯМЗ-536?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 12
+  split: tune
+- id: a-034
+  question: На сколько допускается изменение зазора в приводе клапанов при проворачивании коленчатого вала после регулировки?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 303
+  split: tune
+- id: a-035
+  question: Каким моментом затягивать пробку сливного отверстия масляного картера?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 586
+  split: control
+- id: a-036
+  question: Каким предварительным моментом затягивать болты крепления головки цилиндров?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 586
+  split: tune
+- id: a-037
+  question: Каким моментом затягивать болты крепления крышки головки цилиндров?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 586
+  split: tune
+- id: a-038
+  question: Что нужно делать каждые 500 км в городском цикле, чтобы очистить нейтрализатор?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 143
+  split: control
+- id: a-039
+  question: Как прогревать двигатель после пуска до рабочей температуры?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 158
+  split: tune
+- id: a-040
+  question: Как затягивать шатунные болты нижней головки шатуна?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 99
+  split: tune
+- id: a-041
+  question: Как вести себя зимой, пока двигатель не достиг рабочей температуры?
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 157
+  split: tune
+- id: a-042
+  question: Можно ли давать полную нагрузку непрогретому двигателю?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 5
+  split: control
+- id: a-043
+  question: Можно ли применять топливо и масляные фильтры, которых нет в руководстве?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 5
+  split: tune
+- id: a-044
+  question: Можно ли кратковременно допустить повышение температуры охлаждающей жидкости до 105 градусов?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 5
+  split: tune
+- id: a-045
+  question: Можно ли перекрывать магистраль слива топлива с двигателя?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 129
+  split: control
+- id: a-046
+  question: Можно ли добавлять бензин в дизельное топливо?
+  type: answer
+  kind: can_drive
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 130
+  split: tune
+- id: a-047
+  question: Какой зазор должен быть между электродами свечей зажигания?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 25
+  split: tune
+- id: a-048
+  question: Какой тепловой зазор в стыке верхнего компрессионного кольца?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 175
+  split: control
+- id: a-049
+  question: Каким моментом затягивать болт натяжного ролика ремня привода водяного насоса?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 99
+  split: tune
+- id: a-050
+  question: Каким моментом затягивать болты шатунов?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 177
+  split: tune
+- id: a-051
+  question: Какой осевой зазор должен быть у коленчатого вала с упорными полушайбами?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 166
+  split: tune
+- id: a-052
+  question: При каком зазоре между клапаном и втулкой их нужно менять?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 130
+  split: control
+- id: a-053
+  question: Каков порядок работы цилиндров?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 24
+  split: tune
+- id: a-054
+  question: Сколько километров длится обкатка двигателя в составе автомобиля?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 92
+  split: tune
+- id: a-055
+  question: Какой должна быть температура охлаждающей жидкости прогретого двигателя?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 92
+  split: tune
+- id: a-056
+  question: Каким моментом завернуть пробку плунжера термоклапана?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 154
+  split: control
+- id: a-057
+  question: Каким моментом затягивать болты звёздочек на промежуточном валу?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 178
+  split: tune
+- id: a-058
+  question: За какое время после прогрева должны исчезнуть стуки гидротолкателей?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: tune
+- id: a-059
+  question: Что делать, если двигатель не запускается с трёх попыток?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 92
+  split: control
+- id: a-060
+  question: Через какое время можно повторить попытку запуска?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 92
+  split: tune
+- id: a-061
+  question: Масло при замене сливать на прогретом или на холодном двигателе?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 96
+  split: tune
+- id: a-062
+  question: Как часто заменять свечи зажигания?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 100
+  split: tune
+- id: a-063
+  question: Что проверить, если стуки гидротолкателей не исчезли после прогрева?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: control
+- id: a-064
+  question: Можно ли ехать, если горит сигнализатор аварийного давления масла?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: tune
+- id: a-065
+  question: Можно ли эксплуатировать двигатель, если появились посторонние шумы и стуки?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: tune
+- id: a-066
+  question: Можно ли ездить с негерметичной системой вентиляции картера?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 66
+  split: tune
+- id: a-067
+  question: Можно ли смешивать моторные масла разных марок?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 95
+  split: control
+- id: a-068
+  question: Можно ли отсоединять подающий топливопровод на работающем двигателе?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 99
+  split: tune
+- id: a-069
+  question: При каком давлении масла загорается сигнализатор аварийного давления?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 51
+  split: tune
+- id: a-070
+  question: Каким моментом заворачивать пробку слива охлаждающей жидкости?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 98
+  split: control
+- id: a-071
+  question: Каким моментом затягивать болты крышек коренных подшипников?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 164
+  split: tune
+- id: a-072
+  question: Каким моментом затягивать болты крышки клапанов?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 159
+  split: tune
+- id: a-073
+  question: Какой зазор должен быть между поршнем и цилиндром?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 119
+  split: control
+- id: a-074
+  question: Какой бензин заливать в двигатель, какое октановое число минимум?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 26
+  split: tune
+- id: a-075
+  question: Каков рабочий объём цилиндров двигателя?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 24
+  split: tune
+- id: a-076
+  question: Сколько масла нужно долить от отметки MIN до MAX?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 95
+  split: control
+- id: a-077
+  question: При какой температуре масла срабатывает термоклапан масляной системы?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 57
+  split: tune
+- id: a-078
+  question: Каким моментом окончательно затягивать крепление звёздочек распределительных валов?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 142
+  split: tune
+- id: a-079
+  question: Каким моментом заворачивать пробки головки цилиндров?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 163
+  split: tune
+- id: a-080
+  question: Сколько секунд можно непрерывно держать включённым стартер?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 89
+  split: control
+- id: a-081
+  question: Сколько нужно дать поработать двигателю перед остановкой?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 92
+  split: tune
+- id: a-082
+  question: Что делать, если загорелся сигнализатор перегрева охлаждающей жидкости?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: tune
+- id: a-083
+  question: Нужно ли менять масляный фильтр вместе с маслом?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 96
+  split: control
+- id: a-084
+  question: Что нужно сделать, если переходишь на моторное масло другой марки?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 95
+  split: tune
+- id: a-085
+  question: Нужно ли нажимать на педаль акселератора во время запуска двигателя?
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 92
+  split: tune
+- id: a-086
+  question: Можно ли ехать с постоянно горящей диагностической лампой?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: control
+- id: a-087
+  question: Можно ли эксплуатировать двигатель без термостата?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 62
+  split: tune
+- id: a-088
+  question: Можно ли использовать воду вместо охлаждающей жидкости?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 98
+  split: tune
+- id: a-089
+  question: Можно ли двигать автомобиль стартером?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 89
+  split: control
+- id: a-090
+  question: Можно ли при прогреве давать большую частоту вращения коленчатого вала?
+  type: answer
+  kind: can_drive
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 92
+  split: tune
+- id: t-001
+  question: Какой зазор должен быть между электродами свечей зажигания?
+  type: trap
+  engine_model: ЯМЗ-236М2
+  doc: ЗМЗ-40904/40905 РК
+  page: 25
+  split: tune
+- id: t-002
+  question: Какое минимальное октановое число бензина нужно для двигателя?
+  type: trap
+  engine_model: ЯМЗ-236М2
+  doc: ЗМЗ-40904/40905 РК
+  page: 26
+  split: tune
+- id: t-003
+  question: Сколько секунд ждать после включения зажигания, пока отключится электробензонасос?
+  type: trap
+  engine_model: ЯМЗ-236М2
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: control
+- id: t-004
+  question: При какой температуре масла срабатывает термоклапан?
+  type: trap
+  engine_model: ЯМЗ-236М2
+  doc: ЗМЗ-40904/40905 РК
+  page: 57
+  split: tune
+- id: t-005
+  question: Где установлен основной лямбда-зонд?
+  type: trap
+  engine_model: ЯМЗ-236М2
+  doc: ЗМЗ-40904/40905 РК
+  page: 82
+  split: tune
+- id: t-006
+  question: Что делать из-за вытягивания цепи привода распределительных валов?
+  type: trap
+  engine_model: ЯМЗ-236М2
+  doc: ЗМЗ-40904/40905 РК
+  page: 43
+  split: tune
+- id: t-007
+  question: Можно ли повторно использовать прокладку и кольцо трубки рециркуляции отработавших газов?
+  type: trap
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-536 РК
+  page: 549
+  split: control
+- id: t-008
+  question: Как пользоваться моторным тормозом при длительном спуске?
+  type: trap
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-536 РЭ
+  page: 142
+  split: tune
+- id: t-009
+  question: Какой зазор должен быть между электродами свечей зажигания?
+  type: trap
+  engine_model: ЯМЗ-536
+  doc: ЗМЗ-40904/40905 РК
+  page: 25
+  split: tune
+- id: t-010
+  question: Какой бензин заливать, какое октановое число минимум?
+  type: trap
+  engine_model: ЯМЗ-536
+  doc: ЗМЗ-40904/40905 РК
+  page: 26
+  split: control
+- id: t-011
+  question: Сколько ждать после включения зажигания, пока отключится электробензонасос?
+  type: trap
+  engine_model: ЯМЗ-536
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: tune
+- id: t-012
+  question: При какой температуре масла открывается термоклапан масляной системы?
+  type: trap
+  engine_model: ЯМЗ-536
+  doc: ЗМЗ-40904/40905 РК
+  page: 57
+  split: tune
+- id: t-013
+  question: Нормально ли, что после запуска холодного двигателя стучат гидротолкатели?
+  type: trap
+  engine_model: ЯМЗ-536
+  doc: ЗМЗ-40904/40905 РК
+  page: 91
+  split: tune
+- id: t-014
+  question: Через сколько секунд после нажатия кнопки ЭФУ загорается контрольная лампа?
+  type: trap
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-236М2 РЭ
+  page: 18
+  split: control
+- id: t-015
+  question: Сколько литров масла заливать в муфту опережения впрыска?
+  type: trap
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-236М2 РЭ
+  page: 11
+  split: tune
+- id: t-016
+  question: Какое давление начала впрыскивания у форсунок?
+  type: trap
+  engine_model: ЗМЗ-40904.10
+  doc: ЯМЗ-236М2 РЭ
+  page: 8
+  split: tune
+- id: t-017
+  question: Сколько литров масла заливать в муфту опережения впрыска?
+  type: trap
+  engine_model: ЗМЗ-40904.10
+  doc: ЯМЗ-236М2 РЭ
+  page: 11
+  split: control
+- id: t-018
+  question: На какое напряжение рассчитаны факельные штифтовые свечи ЭФУ?
+  type: trap
+  engine_model: ЗМЗ-40904.10
+  doc: ЯМЗ-236М2 РЭ
+  page: 19
+  split: tune
+- id: t-019
+  question: Когда зимой нужно закрывать жалюзи?
+  type: trap
+  engine_model: ЗМЗ-40904.10
+  doc: ЯМЗ-236М2 РЭ
+  page: 21
+  split: tune
+- id: t-020
+  question: Какое моторное масло заливать зимой, при температуре воздуха ниже +5?
+  type: trap
+  engine_model: ЗМЗ-40904.10
+  doc: ЯМЗ-236М2 РЭ
+  page: 12
+  split: control
+- id: t-021
+  question: Как пользоваться моторным тормозом при длительном спуске?
+  type: trap
+  engine_model: ЗМЗ-40904.10
+  doc: ЯМЗ-536 РЭ
+  page: 142
+  split: tune
+- id: t-022
+  question: Как работает сажевый фильтр-нейтрализатор?
+  type: trap
+  engine_model: ЗМЗ-40904.10
+  doc: ЯМЗ-536 РЭ
+  page: 143
+  split: control
+- id: t-023
+  question: Можно ли повторно использовать прокладку и кольцо трубки рециркуляции?
+  type: trap
+  engine_model: ЗМЗ-40904.10
+  doc: ЯМЗ-536 РК
+  page: 549
+  split: tune
+- id: t-024
+  question: Через сколько часов менять масло в муфте опережения впрыскивания?
+  type: trap
+  engine_model: ЗМЗ-40905.10
+  doc: ЯМЗ-236М2 РЭ
+  page: 14
+  split: tune
+- id: t-025
+  question: До какой температуры воздуха обеспечивается пуск с электрофакельным устройством?
+  type: trap
+  engine_model: ЗМЗ-40905.10
+  doc: ЯМЗ-236М2 РЭ
+  page: 20
+  split: control
+- id: t-026
+  question: Какое моторное масло заливать летом, при температуре воздуха выше +5?
+  type: trap
+  engine_model: ЗМЗ-40905.10
+  doc: ЯМЗ-236М2 РЭ
+  page: 12
+  split: tune
+- id: t-027
+  question: Что делает заслонка за турбиной, которая работает как моторный тормоз?
+  type: trap
+  engine_model: ЗМЗ-40905.10
+  doc: ЯМЗ-536 РЭ
+  page: 138
+  split: tune
+- id: t-028
+  question: Что нужно делать каждые 500 км в городском цикле для очистки нейтрализатора?
+  type: trap
+  engine_model: ЗМЗ-40905.10
+  doc: ЯМЗ-536 РЭ
+  page: 143
+  split: tune
+- id: t-029
+  question: Какой смазкой смазывать уплотнительное кольцо трубки рециркуляции?
+  type: trap
+  engine_model: ЗМЗ-40905.10
+  doc: ЯМЗ-536 РК
+  page: 549
+  split: control
+- id: t-030
+  question: Какое разрежение допускается у сигнализатора засоренности воздухоочистителя перед турбокомпрессором?
+  type: trap
+  engine_model: ЗМЗ-40905.10
+  doc: ЯМЗ-536 РЭ
+  page: 138
+  split: tune
+- id: n-001
+  question: Сколько фреона нужно заправить в кондиционер?
+  type: no_answer
+  engine_model: ЯМЗ-236М2
+  split: tune
+- id: n-002
+  question: Какое масло заливать в задний мост?
+  type: no_answer
+  engine_model: ЯМЗ-236М2
+  split: tune
+- id: n-003
+  question: Как заменить амортизатор?
+  type: no_answer
+  engine_model: ЯМЗ-236М2
+  split: control
+- id: n-004
+  question: Как перепрограммировать ключ иммобилайзера?
+  type: no_answer
+  engine_model: ЯМЗ-236М2
+  split: tune
+- id: n-005
+  question: Как подключить телефон к машине по Bluetooth?
+  type: no_answer
+  engine_model: ЯМЗ-236М2
+  split: tune
+- id: n-006
+  question: Как отключить парковочные датчики?
+  type: no_answer
+  engine_model: ЯМЗ-236М2
+  split: tune
+- id: n-007
+  question: Как заменить щётки стеклоочистителя?
+  type: no_answer
+  engine_model: ЯМЗ-236М2
+  split: control
+- id: n-008
+  question: Как открыть капот, если порван трос замка?
+  type: no_answer
+  engine_model: ЯМЗ-236М2
+  split: tune
+- id: n-009
+  question: Можно ли перевести двигатель на газ?
+  type: no_answer
+  engine_model: ЯМЗ-536
+  split: tune
+- id: n-010
+  question: Как отрегулировать сиденье водителя?
+  type: no_answer
+  engine_model: ЯМЗ-536
+  split: control
+- id: n-011
+  question: Какой штраф за езду с неисправным двигателем?
+  type: no_answer
+  engine_model: ЯМЗ-536
+  split: tune
+- id: n-012
+  question: Какой фаркоп поставить на машину?
+  type: no_answer
+  engine_model: ЯМЗ-536
+  split: tune
+- id: n-013
+  question: Как заменить салонный фильтр?
+  type: no_answer
+  engine_model: ЯМЗ-536
+  split: control
+- id: n-014
+  question: Как правильно пристёгивать ремень безопасности?
+  type: no_answer
+  engine_model: ЯМЗ-536
+  split: tune
+- id: n-015
+  question: Как подключить лебёдку?
+  type: no_answer
+  engine_model: ЯМЗ-536
+  split: control
+- id: n-016
+  question: Как проверить работу гидроборта?
+  type: no_answer
+  engine_model: ЯМЗ-536
+  split: tune
+- id: n-017
+  question: Как настроить тахограф?
+  type: no_answer
+  engine_model: ЗМЗ-40904.10
+  split: tune
+- id: n-018
+  question: Как подключить ГЛОНАСС?
+  type: no_answer
+  engine_model: ЗМЗ-40904.10
+  split: control
+- id: n-019
+  question: Какое цетановое число топлива нужно двигателю?
+  type: no_answer
+  engine_model: ЗМЗ-40904.10
+  split: tune
+- id: n-020
+  question: Как оформить списание двигателя?
+  type: no_answer
+  engine_model: ЗМЗ-40904.10
+  split: tune
+- id: n-021
+  question: Какой допустимый уровень шума двигателя в децибелах?
+  type: no_answer
+  engine_model: ЗМЗ-40904.10
+  split: tune
+- id: n-022
+  question: Как заменить рулевую рейку?
+  type: no_answer
+  engine_model: ЗМЗ-40904.10
+  split: control
+- id: n-023
+  question: Какой тормозной диск ставить на переднюю ось?
+  type: no_answer
+  engine_model: ЗМЗ-40904.10
+  split: tune
+- id: n-024
+  question: Как поменять лампочку ближнего света?
+  type: no_answer
+  engine_model: ЗМЗ-40905.10
+  split: tune
+- id: n-025
+  question: Как отключить старт-стоп?
+  type: no_answer
+  engine_model: ЗМЗ-40905.10
+  split: control
+- id: n-026
+  question: Какие колёсные диски подойдут?
+  type: no_answer
+  engine_model: ЗМЗ-40905.10
+  split: tune
+- id: n-027
+  question: Как заменить подшипник ступицы колеса?
+  type: no_answer
+  engine_model: ЗМЗ-40905.10
+  split: tune
+- id: n-028
+  question: Как включить подогрев сидений?
+  type: no_answer
+  engine_model: ЗМЗ-40905.10
+  split: tune
+- id: n-029
+  question: Какая допустимая нагрузка на ось?
+  type: no_answer
+  engine_model: ЗМЗ-40905.10
+  split: control
+- id: n-030
+  question: Что делать, если села батарея в брелке сигнализации?
+  type: no_answer
+  engine_model: ЗМЗ-40905.10
+  split: tune

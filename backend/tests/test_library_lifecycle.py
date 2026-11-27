@@ -121,3 +121,14 @@ def test_api_archive_and_delete(tmp_path):
         assert client.delete(f"/api/library/documents/{document_id}").status_code == 204
         assert client.delete(f"/api/library/documents/{document_id}").status_code == 404
     library.stop()
+
+
+def test_searchable_documents_are_ready_unarchived_and_of_the_engine(tmp_path):
+    library, _, _, _, _ = make_library(tmp_path)
+    document_id = _uploaded(tmp_path, library)
+
+    assert library.searchable_documents("ЯМЗ-236М2") == {document_id: "Manual A"}
+    assert library.searchable_documents("ЗМЗ-5234.10") == {}
+    library.archive(document_id)
+    assert library.searchable_documents("ЯМЗ-236М2") == {}
+    library.stop()

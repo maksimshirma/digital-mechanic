@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Literal
 
@@ -9,7 +10,7 @@ from app.agent.assembly import build_agent
 from app.agent.images import InvalidImage, validate_images
 from app.agent.plate_recognition import recognize_plate
 from app.agent.search import UnavailableSearch
-from app.agent.stream import stream_events
+from app.agent.stream import DONE, TEXT, sse, stream_events
 from app.agent.tools import ToolContext
 from app.db.models import DiagnosticSession, SessionStatus, SpendKind
 from app.db.search import parse_session_id
@@ -34,6 +35,12 @@ class AgentRequest(BaseModel):
     text: str = Field(default="", description="Вопрос механика; для кнопки не нужен")
     history: list[HistoryMessage] = []
     images: list[str] = Field(default=[], description="Фото вопроса: data URL, JPEG или PNG")
+
+
+async def choose_vehicle_stream(texts: dict[str, str]) -> AsyncIterator[str]:
+    """Чат без ТС: просьба выбрать ТС тем же потоком SSE, без обращения к агенту."""
+    yield sse(TEXT, {"text": texts["agent.choose_vehicle"]})
+    yield sse(DONE, {"steps": 0, "limit_reached": False})
 
 
 def build_session_agent(state, session_db_id: int, card):
@@ -80,8 +87,12 @@ async def agent_stream(session_id: str, body: AgentRequest, request: Request):
             raise HTTPException(409, "сессия завершена")
         card = state.adapters.registry.card(session.vehicle_id)
         db_id = session.id
+    sse_headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     if card is None:
-        raise HTTPException(404, "ТС сессии нет в реестре")
+        # Нет ТС — нет двигателя и руководства: ни цикл агента, ни LLM, ни поиск не вызываются
+        return StreamingResponse(
+            choose_vehicle_stream(state.texts), media_type="text/event-stream", headers=sse_headers
+        )
     if body.kind == "chat" and not body.text.strip():
         raise HTTPException(422, "пустой вопрос")
     if body.kind == "button" and body.images:
@@ -90,7 +101,6 @@ async def agent_stream(session_id: str, body: AgentRequest, request: Request):
         images = validate_images(body.images)
     except InvalidImage as error:
         raise HTTPException(422, str(error)) from None
-    sse_headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     if limit_exceeded(state.ledger):
         return StreamingResponse(
             limit_stream(state.texts), media_type="text/event-stream", headers=sse_headers
