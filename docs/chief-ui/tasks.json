@@ -11,7 +11,7 @@
         "Роль `mechanic` получает отказ",
         "pytest на роут проходит"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -26,7 +26,7 @@
         "404 по чужому id, отказ `mechanic`",
         "pytest проходит"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
@@ -42,7 +42,7 @@
         "404 по чужому id, отказ `mechanic`",
         "pytest проходит"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -56,7 +56,7 @@
         "`GET /library/documents` отдаёт `pages`",
         "pytest проходит"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -72,7 +72,7 @@
         "Recharts в зависимостях, `npm run build` проходит",
         "vitest, `npm run lint` и `tsc -b` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -87,7 +87,7 @@
         "Раздел «Расход» показывает период, расход, лимит, число циклов",
         "vitest, `npm run lint` и `tsc -b` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T5"
       ]
@@ -103,7 +103,7 @@
         "Клик по ТС открывает карточку ТС",
         "vitest, `npm run lint` и `tsc -b` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1",
         "T5"
@@ -120,7 +120,7 @@
         "Меньше 3 проверок: точки без линии тренда и «данных мало для тенденции»",
         "vitest, `npm run lint` и `tsc -b` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2",
         "T7"
@@ -136,7 +136,7 @@
         "Лента шагов — `GET /sessions/{id}/journal` через `JournalFeed`",
         "vitest, `npm run lint` и `tsc -b` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3",
         "T8"
@@ -154,7 +154,7 @@
         "Окончательного удаления на экране нет",
         "vitest, `npm run lint` и `tsc -b` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T4",
         "T5"
@@ -170,7 +170,7 @@
         "Статус «обрабатывается» опрашивается раз в 3 с до «готово» или «ошибка» с причиной",
         "vitest, `npm run lint` и `tsc -b` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T10"
       ]

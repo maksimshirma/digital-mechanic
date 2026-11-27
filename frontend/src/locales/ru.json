@@ -179,5 +179,95 @@
     "title": "Завершить диагностику без заявки?",
     "cancel": "Отмена",
     "confirm": "Завершить"
+  },
+  "chief": {
+    "title": "Главный механик",
+    "sections": {
+      "fleet": "Парк",
+      "library": "Библиотека",
+      "usage": "Расход"
+    },
+    "groups": {
+      "quarantine": "Карантин",
+      "attention": "Требует внимания",
+      "insufficient_data": "Мало данных",
+      "normal": "Норма"
+    },
+    "fleet": {
+      "loading": "Загрузка парка",
+      "empty": "В парке нет ТС",
+      "priority": "Приоритетный список",
+      "lastCheck": "Последняя проверка",
+      "noChecks": "проверок нет",
+      "defects": "дефектов в окне: {{count}}",
+      "notify": "сообщить главному механику"
+    },
+    "vehicle": {
+      "history": "История проверок и заявок",
+      "emptyHistory": "Проверок и заявок нет",
+      "chart": "Динамика anomaly_score",
+      "loading": "Загрузка ТС",
+      "open": "Открыть сессию"
+    },
+    "trend": {
+      "rising": "Тенденция: растёт",
+      "falling": "Тенденция: снижается",
+      "stable": "Тенденция: стабильно",
+      "insufficient": "Данных мало для тенденции",
+      "chartLabel": "График anomaly_score: {{values}}"
+    },
+    "session": {
+      "title": "Сессия {{id}}",
+      "loading": "Загрузка сессии",
+      "verdict": "Вердикт",
+      "scenario": "Сценарий",
+      "urgency": "Срочность",
+      "ticket": "Заявка",
+      "noTicket": "Заявки нет",
+      "cost": "Стоимость сессии",
+      "noVerdict": "Проверок в сессии нет",
+      "journal": "Лента шагов агента",
+      "status": {
+        "green": "норма",
+        "yellow": "отклонение",
+        "red": "критично",
+        "gray": "вывода нет"
+      }
+    },
+    "library": {
+      "upload": "Загрузить руководство",
+      "chooseFile": "Выбрать PDF",
+      "file": "Файл PDF",
+      "title": "Название или обозначение",
+      "engines": "Модели двигателей",
+      "submit": "Загрузить",
+      "uploadFailed": "Не удалось загрузить документ",
+      "uploadProcessing": "«{{title}}»: обрабатывается",
+      "uploadError": "«{{title}}»: ошибка. {{reason}}",
+      "dismiss": "Скрыть",
+      "active": "Документы",
+      "archiveList": "Архив",
+      "archive": "В архив",
+      "restore": "Вернуть",
+      "loading": "Загрузка библиотеки",
+      "empty": "Документов нет",
+      "emptyArchive": "Архив пуст",
+      "pages": "страниц: {{count}}",
+      "status": {
+        "processing": "обрабатывается",
+        "ready": "готово"
+      }
+    }
+  },
+  "usage": {
+    "plate": "Израсходовано {{spent}} из {{limit}} за период",
+    "warning": "Расход подписки достиг {{percent}}% лимита",
+    "exceeded": "Лимит подписки исчерпан",
+    "loading": "Загрузка расхода",
+    "title": "Расход подписки",
+    "period": "Период",
+    "spent": "Израсходовано",
+    "limit": "Лимит",
+    "cycles": "Циклов агента"
   }
 }

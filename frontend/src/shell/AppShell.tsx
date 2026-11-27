@@ -23,10 +23,21 @@ type Props = {
   action?: ReactNode
   // Общие состояния над содержимым шага: нет связи, лимит
   banner?: ReactNode
+  // Ширина содержимого: у механика телефон, у главного механика таблицы и графики
+  maxWidth?: 'sm' | 'lg'
   children: ReactNode
 }
 
-export function AppShell({ title, onBack, onLogout, menuExtra, action, banner, children }: Props) {
+export function AppShell({
+  title,
+  onBack,
+  onLogout,
+  menuExtra,
+  action,
+  banner,
+  maxWidth = 'sm',
+  children,
+}: Props) {
   const { t } = useTranslation()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
 
@@ -65,7 +76,7 @@ export function AppShell({ title, onBack, onLogout, menuExtra, action, banner, c
         </Toolbar>
       </AppBar>
       {banner}
-      <Container maxWidth="sm" sx={{ py: 2, px: 2 }}>
+      <Container maxWidth={maxWidth} sx={{ py: 2, px: 2 }}>
         {children}
       </Container>
     </Box>

@@ -16,6 +16,7 @@ from app.adapters.registry import JsonVehicleRegistry
 from app.adapters.toir import HttpToirAdapter
 from app.agent.api import router as agent_router
 from app.agent.quantities import UnitTable
+from app.chief.api import router as chief_router
 from app.config.agent import AgentConfig
 from app.config.errors import ConfigError, exit_with
 from app.config.external_services import ExternalServices
@@ -56,9 +57,9 @@ try:
     )
     if manuals_errors:
         raise ConfigError(manuals_errors)
+    fleet_groups_config = config.file("fleet-groups.yaml", FleetGroupsConfig)
     scenario_engine = ScenarioEngine(
-        config.file("scenarios.yaml", ScenariosConfig),
-        config.file("fleet-groups.yaml", FleetGroupsConfig),
+        config.file("scenarios.yaml", ScenariosConfig), fleet_groups_config
     )
 except ConfigError as error:
     exit_with(error)
@@ -81,6 +82,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     import_history(session_factory, vehicles)
     fill_scenarios(session_factory, scenario_engine, vehicles)
     app.state.scenario_engine = scenario_engine
+    app.state.fleet_groups = fleet_groups_config
     app.state.session_factory = session_factory
     registry = JsonVehicleRegistry(vehicles)
     ml = HttpMlAdapter(httpx.AsyncClient(base_url=str(config.settings.mock_ml_url)), services.ml)
@@ -143,6 +145,7 @@ protected.include_router(library_router)
 protected.include_router(files_router)
 protected.include_router(spend_router)
 protected.include_router(mechanic_router)
+protected.include_router(chief_router)
 api.include_router(protected)
 app.include_router(api)
 add_request_logging(app)

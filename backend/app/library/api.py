@@ -41,6 +41,7 @@ def list_documents(request: Request) -> list[dict]:
             "id": d.id,
             "title": d.title,
             "engine_models": d.engine_models,
+            "pages": _library(request).page_count(d.id),
             "status": d.status.value,
             "archived": d.archived,
             "is_starter": d.is_starter,
@@ -55,6 +56,16 @@ def list_documents(request: Request) -> list[dict]:
 def archive_document(request: Request, document_id: str) -> None:
     try:
         _library(request).archive(document_id)
+    except DocumentNotFound:
+        raise HTTPException(404, "Документ не найден") from None
+
+
+@router.post(
+    "/documents/{document_id}/restore", status_code=204, dependencies=[Depends(require_chief)]
+)
+def restore_document(request: Request, document_id: str) -> None:
+    try:
+        _library(request).restore(document_id)
     except DocumentNotFound:
         raise HTTPException(404, "Документ не найден") from None
 
