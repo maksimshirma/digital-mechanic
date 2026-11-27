@@ -97,7 +97,10 @@ function SessionSteps({ step, go }: SessionProps) {
   }
   if (step.name === 'result') {
     const last = [...agent.messages].reverse().find((message) => message.verdict)
-    const failed = !agent.running && last?.verdict && last.verdict.code.retry_record
+    const kind = agent.running ? undefined : last?.verdict?.code.kind
+    const failed = !agent.running && last?.verdict && (last.verdict.code.kind === 'failed' || last.verdict.code.retry_record)
+    // Нормой и отклонением просмотр заканчивается: проверка уже сохранена, возврат к выбору ТС
+    const canFinish = kind === 'normal' || kind === 'anomaly'
     // Предложение заявки: из вердикта или из ответа на пересборку черновика
     const offer = [...agent.messages].reverse().find((message) => message.ticket)?.ticket
     return (
@@ -111,6 +114,16 @@ function SessionSteps({ step, go }: SessionProps) {
             onConfirmed={() => go({ name: 'draft', diagnosis })}
             onRebuild={() => void agent.rebuild()}
           />
+        )}
+        {canFinish && (
+          <Button
+            variant="contained"
+            size="large"
+            fullWidth
+            onClick={() => go({ name: 'vehicle', notice: t('verdict.saved') })}
+          >
+            {t('verdict.finish')}
+          </Button>
         )}
         <ChatInput
           disabled={agent.running}

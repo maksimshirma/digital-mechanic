@@ -164,7 +164,7 @@
         "Тест разбора каждого вида",
         "Проверки фронта зелёные: npm test, npm run lint"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3"
       ]
@@ -182,7 +182,7 @@
         "Тексты полей и фраз берутся из i18n",
         "Проверки фронта зелёные: npm test, npm run lint"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T10"
       ]
@@ -200,7 +200,7 @@
         "«Завершить просмотр» закрывает вердикт и ведёт к выбору ТС",
         "Проверки фронта зелёные: npm test, npm run lint"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T11",
         "T9"
