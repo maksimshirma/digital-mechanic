@@ -81,7 +81,10 @@ def test_scenario_without_ticket_is_refused(db):
     created = create_session(db, VEHICLE)
     add_check(db, created, ml(), stored("S14"))
 
-    assert codes(db, created, confirmed_draft(db, created)) == ["ticket_not_allowed"]
+    violations = check_ticket(db, created, confirmed_draft(db, created), TICKET_TEMPLATE, TEXTS)
+
+    assert [v.code for v in violations] == ["ticket_not_allowed"]
+    assert violations[0].message == "По этой проверке заявка не предусмотрена."
 
 
 def test_anomaly_type_must_match_ml_response(db, session):

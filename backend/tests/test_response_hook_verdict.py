@@ -4,6 +4,7 @@ import json
 import pytest
 import yaml
 
+from app.agent.context import SessionFacts
 from app.agent.loop import AgentResult
 from app.agent.quantities import UnitTable
 from app.agent.verdict import (
@@ -17,6 +18,7 @@ from app.config.texts import load_texts
 from app.config.units import UnitsConfig
 from app.hooks.response import ResponseHook
 from tests.agent_fixtures import ScriptedLlm, say
+from tests.rules_fixtures import DIESEL_236, stored
 
 TEXTS, _ = load_texts()
 INSUFFICIENT = TEXTS["hook.insufficient"]
@@ -56,10 +58,9 @@ def blocks(**changes) -> str:
 
 def diagnostics(scenario="S11", status="anomaly") -> dict:
     data = {
-        "scenario": {
-            "scenario": scenario,
-            "action": f"scenario.{scenario}.action",
+        "constraints": {
             "action_text": f"Действие {scenario}",
+            "ticket": "offer",
             "urgency": "medium",
         },
         "ml": {"status": status, "anomaly_type": "F08"},
@@ -77,12 +78,18 @@ def result(text: str, messages=None) -> AgentResult:
     return AgentResult(text=text, steps=3, new_messages=messages, conversation=list(messages))
 
 
+def facts_of(scenario="S11") -> SessionFacts:
+    return SessionFacts(DIESEL_236, scenario=stored(scenario))
+
+
 def finalize(first: str, *repairs: str, messages=None, scenario="S11"):
     hook, alerts, cited = make_hook()
     llm = ScriptedLlm(*(say(r) for r in repairs or ("{}",)))
     if messages is None:
         messages = [diagnostics(scenario), search()]
-    outcome = asyncio.run(finalize_verdict(result(first, messages), llm, TEXTS, None, hook))
+    outcome = asyncio.run(
+        finalize_verdict(result(first, messages), llm, TEXTS, facts_of(scenario), hook)
+    )
     return outcome, llm, alerts, cited
 
 
@@ -102,7 +109,7 @@ def test_strict_mode_raises_for_number_not_in_cited_fragment():
             blocks(checks=["Давление не менее 0,9 МПа"]),
             [diagnostics(), search()],
             TEXTS,
-            None,
+            facts_of(),
             hook,
         )
 
@@ -169,14 +176,17 @@ def test_anomaly_left_without_sources_is_rejected():
     llm = ScriptedLlm(say(bad))
 
     with pytest.raises(VerdictRejected):
-        asyncio.run(finalize_verdict(result(bad), llm, TEXTS, None, hook))
+        asyncio.run(finalize_verdict(result(bad), llm, TEXTS, facts_of(), hook))
     assert cited == [] and len(alerts.texts) == 1
 
 
 def test_without_hook_numbers_are_not_checked():
     outcome = asyncio.run(
         finalize_verdict(
-            result(blocks(checks=["Давление не менее 0,9 МПа"])), ScriptedLlm(say("{}")), TEXTS
+            result(blocks(checks=["Давление не менее 0,9 МПа"])),
+            ScriptedLlm(say("{}")),
+            TEXTS,
+            facts_of(),
         )
     )
 

@@ -69,7 +69,7 @@ test('a vehicle card shows history and a chart with a trend from three points', 
   expect(chart.getAttribute('aria-label')).toContain('0.20, 0.40, 0.60')
   expect(screen.getByText(ru.chief.trend.rising)).toBeTruthy()
   expect(screen.getByText(/T-77/)).toBeTruthy()
-  expect(screen.getByText(/S11/)).toBeTruthy()
+  expect(screen.queryByText(/S11/)).toBeNull()
 })
 
 test('under three points there is no trend line and the card says so', async () => {
@@ -95,6 +95,8 @@ test('a history entry opens the session card with verdict, ticket, cost and the 
   expect(screen.getByText(/T-77/)).toBeTruthy()
   expect(screen.getByText(/\$0\.0123/)).toBeTruthy()
   expect(await screen.findByText(ru.journal.empty)).toBeTruthy()
+  expect(screen.queryByText(/сценари/i)).toBeNull()
+  expect(screen.queryByText(/S11/)).toBeNull()
 })
 
 test('back returns from the session to the vehicle and from the vehicle to the fleet', async () => {

@@ -78,7 +78,8 @@ def test_session_summary_has_verdict_ticket_and_cost(chief):  # noqa: F811
 
     body = chief.client.get(f"/api/chief/sessions/{public_id}").json()
 
-    assert body["session_id"] == public_id and body["scenario"] and body["urgency"]
+    assert body["session_id"] == public_id and body["urgency"]
+    assert "scenario" not in body
     assert body["verdict"]["status"] in {"red", "yellow"} and body["verdict"]["action"]
     assert body["ticket"] is None
     assert body["cost_usd"] == pytest.approx(0.0123)

@@ -16,6 +16,6 @@ def limit_exceeded(ledger: SpendLedger) -> bool:
 async def limit_stream(texts: dict[str, str]) -> AsyncIterator[str]:
     """Ответ агента вместо вызова LLM и ML: текст S44 тем же потоком SSE, без HTTP-ошибки."""
     yield sse(
-        TEXT, {"text": texts[f"scenario.{LIMIT_SCENARIO}.action"], "scenario": LIMIT_SCENARIO}
+        TEXT, {"text": texts[f"scenario.{LIMIT_SCENARIO}.action"], "subscription_limit": True}
     )
     yield sse(DONE, {"steps": 0, "limit_reached": False})

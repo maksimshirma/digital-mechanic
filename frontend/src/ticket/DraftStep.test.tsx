@@ -121,7 +121,7 @@ test('hook rejection lists the reasons with a hint, sending stays', async () => 
 
 test('stopped TOiR keeps the draft and the retry gives ticket_id', async () => {
   const down = () =>
-    json({ scenario: 'S43', kind: 'unavailable', message: 'ТОиР недоступен, черновик сохранён, повторите отправку.' }, 502)
+    json({ kind: 'unavailable', message: 'ТОиР недоступен, черновик сохранён, повторите отправку.' }, 502)
   const mock = mockApi(routes([down, created]))
   render(<MechanicApp onLogout={() => {}} />)
   await openDraft()

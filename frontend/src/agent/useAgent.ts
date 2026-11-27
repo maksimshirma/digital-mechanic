@@ -3,8 +3,6 @@ import { ApiError } from '../api/client.ts'
 import { streamAgent } from './stream.ts'
 import type { TextEvent, TicketOffer, Verdict } from './types.ts'
 
-export const LIMIT_SCENARIO = 'S44'
-
 export type ChatMessage = {
   id: number
   role: 'user' | 'assistant'
@@ -12,7 +10,6 @@ export type ChatMessage = {
   images?: string[]
   verdict?: Verdict
   ticket?: TicketOffer
-  scenario?: string
 }
 
 export type AgentRequest =
@@ -66,14 +63,12 @@ export function useAgent({ sessionId, onLimit }: Options) {
       }
       if (answer === null) return null
       const text = answer as TextEvent
-      const scenario = text.scenario ?? text.verdict?.code.scenario
-      if (scenario === LIMIT_SCENARIO) onLimit()
+      if (text.subscription_limit || text.verdict?.code.subscription_limit) onLimit()
       push({
         role: 'assistant',
         text: text.text,
         verdict: text.verdict,
         ticket: text.ticket ?? text.verdict?.ticket,
-        scenario,
       })
       pending.current = null
       return text

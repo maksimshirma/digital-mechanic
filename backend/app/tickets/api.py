@@ -169,7 +169,7 @@ async def _send(state, number: int):
     result = await JournaledToir(state.adapters.toir, journal).create_ticket(body)
     if not isinstance(result, Ok):
         message = texts[f"ticket.toir_{result.reason}"]
-        payload = {"scenario": str(result.scenario), "kind": result.reason, "message": message}
+        payload = {"kind": result.reason, "message": message}
         return JSONResponse(payload, status_code=502)
 
     with state.session_factory() as db:
@@ -199,7 +199,7 @@ def rebuild_draft(session_id: str, request: Request):
             raise HTTPException(404, "ТС сессии нет в реестре")
         facts = load_facts(db, session.id, card)
         if facts.scenario is None or facts.scenario.ticket == "none":
-            raise HTTPException(409, "сценарий проверки не предполагает заявку")
+            raise HTTPException(409, "По этой проверке заявка не предусмотрена")
         reset_confirmations(db, session)
         db_id = session.id
     agent = build_session_agent(state, db_id, card)

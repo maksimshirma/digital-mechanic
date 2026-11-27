@@ -109,7 +109,6 @@ def session_summary(session_id: str, request: Request) -> dict:
         return {
             "session_id": session.public_id,
             "vehicle_id": session.vehicle_id,
-            "scenario": check.scenario if check else None,
             "urgency": result.urgency if result else None,
             "verdict": verdict,
             "ticket": {"ticket_id": ticket.ticket_id, "status": TICKET_STATUS} if ticket else None,

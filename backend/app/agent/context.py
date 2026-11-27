@@ -48,16 +48,20 @@ def load_facts(db: Session, session_id: int, card: VehicleCard) -> SessionFacts:
 
 
 def reference_text(texts: dict[str, str]) -> str:
-    """Справочники: сценарии и коды неисправностей. Не зависят от сессии, префикс стабилен."""
-    scenarios = sorted(
-        key for key in texts if key.startswith("scenario.") and key.endswith(".action")
-    )
+    """Справочник кодов неисправностей. Не зависит от сессии, префикс стабилен."""
     faults = sorted(key for key in texts if key.startswith("fault."))
-    lines = ["Справочник сценариев:"]
-    lines += [f"- {key.split('.')[1]}: {texts[key]}" for key in scenarios]
-    lines += ["Справочник кодов неисправностей:"]
+    lines = ["Справочник кодов неисправностей:"]
     lines += [f"- {key.split('.')[1]}: {texts[key]}" for key in faults]
     return "\n".join(lines)
+
+
+def constraints_of(result: ScenarioResult, texts: dict[str, str]) -> dict:
+    """Ограничения проверки для модели: действие, режим заявки, срочность. Без кода сценария."""
+    return {
+        "action_text": texts.get(result.action, result.action),
+        "ticket": result.ticket,
+        "urgency": result.urgency,
+    }
 
 
 def facts_text(facts: SessionFacts, today: date, texts: dict[str, str]) -> str:
@@ -78,11 +82,9 @@ def facts_text(facts: SessionFacts, today: date, texts: dict[str, str]) -> str:
             "run_diagnostics."
         )
     if facts.scenario is not None:
-        scenario = facts.scenario.to_dict()
-        scenario["action_text"] = texts.get(facts.scenario.action, facts.scenario.action)
         lines.append(
-            "Сценарий и ограничения (определены кодом, менять их нельзя): "
-            + json.dumps(scenario, ensure_ascii=False)
+            "Ограничения проверки (определены кодом, менять их нельзя): "
+            + json.dumps({"constraints": constraints_of(facts.scenario, texts)}, ensure_ascii=False)
         )
     if facts.draft is not None:
         lines.append(f"Черновик заявки: {json.dumps(facts.draft, ensure_ascii=False)}")

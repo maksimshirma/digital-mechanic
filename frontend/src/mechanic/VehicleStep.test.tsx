@@ -45,8 +45,8 @@ function base(extra: Route[] = []): Route[] {
       path: /\/api\/vehicles\/.+\/history\?limit=5$/,
       reply: () =>
         json([
-          { kind: 'ticket', at: '2026-11-20T10:00:00Z', session_id: 'DS-000003', scenario: null, status: null, ticket_id: 'T-42' },
-          { kind: 'check', at: '2026-11-19T10:00:00Z', session_id: 'DS-000003', scenario: 'S11', status: 'anomaly', ticket_id: null },
+          { kind: 'ticket', at: '2026-11-20T10:00:00Z', session_id: 'DS-000003', status: null, ticket_id: 'T-42' },
+          { kind: 'check', at: '2026-11-19T10:00:00Z', session_id: 'DS-000003', status: 'anomaly', ticket_id: null },
         ]),
     },
   ]
@@ -89,7 +89,7 @@ test('choosing from the list creates a session and opens the card with history',
 
   expect(await screen.findByRole('heading', { name: ru.steps.card })).toBeTruthy()
   expect(await screen.findByText('Заявка T-42')).toBeTruthy()
-  expect(screen.getByText('Отклонение · S11')).toBeTruthy()
+  expect(screen.getByText('Отклонение')).toBeTruthy()
   expect(calls(mock, 'POST', '/api/sessions')).toHaveLength(1)
   expect(screen.queryByText(ru.card.noChecks)).toBeNull()
 })

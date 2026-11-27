@@ -66,7 +66,7 @@ def test_history_lists_latest_entries_newest_first(mechanic):  # noqa: F811
     assert [entry["status"] for entry in body] == ["check_failed", "normal"]
     first = body[0]
     assert first["kind"] == "check" and first["session_id"].startswith("DS-")
-    assert set(first) == {"kind", "at", "session_id", "scenario", "status", "ticket_id"}
+    assert set(first) == {"kind", "at", "session_id", "status", "ticket_id"}
     assert first["ticket_id"] is None
 
 

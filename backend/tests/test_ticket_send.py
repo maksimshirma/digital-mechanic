@@ -225,7 +225,6 @@ def test_toir_failure_is_502_s43_and_draft_is_kept(env, reason, key):
 
     assert response.status_code == 502
     assert response.json() == {
-        "scenario": "S43",
         "kind": reason,
         "message": TEXTS[f"ticket.{key}"],
     }

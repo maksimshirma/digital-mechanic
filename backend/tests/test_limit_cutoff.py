@@ -48,7 +48,7 @@ def test_exhausted_limit_gives_s44_without_ml_and_llm(api, body):  # noqa: F811
 
     assert response.status_code == 200
     assert events(response) == [
-        ("text", {"text": S44_TEXT, "scenario": "S44"}),
+        ("text", {"text": S44_TEXT, "subscription_limit": True}),
         ("done", {"steps": 0, "limit_reached": False}),
     ]
     assert state.llm.calls == 0 and state.adapters.ml.calls == 0
@@ -85,12 +85,12 @@ def test_started_request_finishes_even_if_it_crosses_the_limit(api):  # noqa: F8
 
     first = events(call(client, session_id))
 
-    assert first[-1][0] == "done" and first[-2][1].get("scenario") != "S44"
+    assert first[-1][0] == "done" and not first[-2][1].get("subscription_limit")
     with factory() as db:
         assert sum(r.cost_usd for r in db.scalars(select(SpendRecord))) > Decimal("1")
     assert events(call(client, session_id))[0] == (
         "text",
-        {"text": S44_TEXT, "scenario": "S44"},
+        {"text": S44_TEXT, "subscription_limit": True},
     )
 
 

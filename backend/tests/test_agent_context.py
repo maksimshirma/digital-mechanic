@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 
@@ -33,10 +34,10 @@ def test_order_is_system_then_facts_then_history_then_new_message():
     assert messages[-1] == USER
 
 
-def test_reference_has_scenario_dictionary_and_all_fault_codes():
+def test_reference_has_all_fault_codes_and_no_scenario_dictionary():
     text = reference_text(TEXTS)
 
-    assert "S11: " in text and "S44: " in text
+    assert "сценари" not in text.lower() and not re.search(r"S\d\d", text)
     for number in range(1, 15):
         assert f"F{number:02d}: " in text
     assert "F08: Дизельная топливоподача" in text
@@ -69,7 +70,8 @@ def test_facts_hold_card_date_check_scenario_and_draft():
     assert "2026-11-26" in text
     assert "ЯМЗ-236М2" in text and "дизель" in text
     assert '"anomaly_type": "F08"' in text
-    assert '"scenario": "S11"' in text and "менять их нельзя" in text
+    assert '"constraints"' in text and "менять их нельзя" in text
+    assert '"ticket"' in text and "S11" not in text and "сценари" not in text.lower()
     assert "Отклонение. Дать проверки" in text  # текст действия, не ключ
     assert "Жёсткая работа" in text
 

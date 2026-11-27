@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app.access.guard import require_chief
 from app.db.models import DiagnosticSession
 from app.db.search import get_journal, parse_session_id
+from app.journal.view import without_scenario
 
 router = APIRouter(tags=["journal"])
 
@@ -14,4 +15,7 @@ def session_journal(session_id: str, request: Request) -> list[dict]:
     with request.app.state.session_factory() as db:
         if number is None or db.get(DiagnosticSession, number) is None:
             raise HTTPException(404, "сессия не найдена")
-        return [{"position": step.position, **step.content} for step in get_journal(db, number)]
+        return [
+            {"position": step.position, **without_scenario(step.content)}
+            for step in get_journal(db, number)
+        ]

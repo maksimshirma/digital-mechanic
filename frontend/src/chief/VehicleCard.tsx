@@ -17,7 +17,7 @@ type Props = { vehicleId: string; onBack: () => void; onOpenSession: (sessionId:
 function entryText(entry: HistoryEntry, t: TFunction): string {
   if (entry.kind === 'ticket') return t('card.ticket', { ticket: entry.ticket_id })
   const status = entry.status ? t(`card.status.${entry.status}`, { defaultValue: entry.status }) : ''
-  return entry.scenario ? `${status} · ${entry.scenario}` : status
+  return status
 }
 
 // Карточка ТС главного механика: группа, история проверок и заявок, график score

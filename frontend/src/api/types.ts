@@ -13,7 +13,6 @@ export type HistoryEntry = {
   kind: 'check' | 'ticket'
   at: string
   session_id: string
-  scenario: string | null
   status: string | null
   ticket_id: string | null
 }

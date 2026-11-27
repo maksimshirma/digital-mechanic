@@ -6,7 +6,7 @@ import { useMechanic } from './MechanicContext.tsx'
 
 const ANALYSIS_STEPS: Step['name'][] = ['setup', 'result']
 
-// Общие состояния над шагом: нет связи — везде, лимит — на шагах анализа после первого S44
+// Общие состояния над шагом: нет связи — везде, лимит — на шагах анализа после первого ответа об исчерпанном лимите подписки
 export function StepBanner({ step }: { step: Step }) {
   const { t } = useTranslation()
   const online = useOnline()

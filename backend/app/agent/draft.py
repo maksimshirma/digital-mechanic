@@ -73,8 +73,8 @@ def ticket_draft_tool(template: TicketTemplate) -> Tool:
             result = stored_result(check)
             if result is not None and result.ticket == "none":
                 raise ToolError(
-                    "по сценарию проверки заявку не предлагают",
-                    "Не готовить черновик; объяснить механику, что делать по действию сценария.",
+                    "по ограничениям проверки заявку не предлагают",
+                    "Не готовить черновик; объяснить механику, что делать по действию проверки.",
                 )
             fields = template.ordered(
                 {

@@ -13,7 +13,7 @@ type Props = { diagnosis: Diagnosis; onStart: () => void; demoActions?: ReactNod
 function entryText(entry: HistoryEntry, t: TFunction) {
   if (entry.kind === 'ticket') return t('card.ticket', { ticket: entry.ticket_id })
   const status = entry.status ? t(`card.status.${entry.status}`, { defaultValue: entry.status }) : ''
-  return entry.scenario ? `${status} · ${entry.scenario}` : status
+  return status
 }
 
 export function CardStep({ diagnosis, onStart, demoActions }: Props) {
