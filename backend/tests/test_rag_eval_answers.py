@@ -315,3 +315,36 @@ def test_live_judge_returns_a_parsable_verdict(tmp_path):
             return await judge.judge(question(), answer, "Момент затяжки 240-260 Н·м")
 
     assert isinstance(asyncio.run(go()), Verdict)
+
+
+def test_asked_document_is_used_when_cited_and_no_other_manual_of_the_engine_is():
+    from app.rag.evaluate.answer_metrics import asked_document_used
+
+    docs = {"236 РЭ": (ENGINE,), "236 РК": (ENGINE,), "536 РЭ": ("ЯМЗ-536",)}
+    q = question(doc="236 РК", qid="d1")
+
+    assert asked_document_used("Моменты — 236 РК, стр. 5", q, docs)
+    assert not asked_document_used("Моменты — 236 РЭ, стр. 5", q, docs)
+    assert not asked_document_used("236 РК, стр. 5 и 236 РЭ, стр. 7", q, docs)
+    assert not asked_document_used("без ссылок", q, docs)
+    assert asked_document_used(
+        "Смотри 236 РК, стр. 5 и 536 РЭ", q, docs
+    )  # чужой двигатель не в счёт
+
+
+def test_answer_metrics_count_document_choice_questions():
+    docs = {"236 РЭ": (ENGINE,), "236 РК": (ENGINE,)}
+    good = AnswerOutcome(
+        question(doc="236 РК", qid="d1").model_copy(update={"tags": ["document"]}),
+        AgentAnswer("236 РК, стр. 1"),
+        Verdict(True, True, False),
+    )
+    bad = AnswerOutcome(
+        question(doc="236 РК", qid="d2").model_copy(update={"tags": ["document"]}),
+        AgentAnswer("236 РЭ, стр. 1"),
+        Verdict(False, True, False),
+    )
+
+    m = answer_metrics([good, bad], docs)
+
+    assert (m.document_questions, m.document_used) == (2, 1)

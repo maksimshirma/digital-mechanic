@@ -21,6 +21,7 @@ from app.config.agent import AgentConfig
 from app.config.errors import ConfigError, exit_with
 from app.config.external_services import ExternalServices
 from app.config.fleet_groups import FleetGroupsConfig
+from app.config.glossary import GlossaryConfig
 from app.config.limits import LimitsConfig
 from app.config.loader import load_config
 from app.config.manuals import ManualsConfig, RagConfig, check_manual_models
@@ -39,6 +40,8 @@ from app.llm.factory import build_llm_client
 from app.logging_setup import add_request_logging, configure_logging
 from app.mechanic.api import router as mechanic_router
 from app.rag.embeddings import SentenceTransformerEmbedder
+from app.rag.glossary import Glossary
+from app.rag.reranker import CrossEncoderReranker
 from app.rag.search import HybridManualSearch, SearchSettings
 from app.rag.starter import DataDirs
 from app.rag.store import NumpyBm25Store
@@ -113,12 +116,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     library.start_starter(
         config.file("manuals.yaml", ManualsConfig), config.settings.manuals_source_dir
     )
+    library.start_reindex()
     app.state.library = library
     app.state.manual_search = HybridManualSearch(
         store,
         embedder,
         library,
-        SearchSettings(rag_config.similarity_threshold, rag_config.top_k),
+        SearchSettings(
+            rag_config.similarity_threshold, rag_config.top_k, rag_config.max_per_document
+        ),
+        Glossary(config.file("glossary.yaml", GlossaryConfig)),
+        CrossEncoderReranker(rag_config.reranker_model) if rag_config.reranker_model else None,
     )
     yield
     library.stop()

@@ -15,6 +15,8 @@ from app.rag.evaluate.runner import (
 )
 
 DOCS = {"A РЭ": ("A",), "B РЭ": ("B",)}
+TUNE = load_dataset().by_split("tune")
+CONTROL = load_dataset().by_split("control")
 
 
 def question(type_="answer", engine="A", doc="A РЭ", page=10, **extra) -> Question:
@@ -149,7 +151,10 @@ def test_command_runs_dataset_and_writes_report(tmp_path, no_index):
 
     [written] = tmp_path.glob("report-*.md")
     assert written.read_text(encoding="utf-8") == text
-    assert "## tune (105 вопросов)" in text and "## control (45 вопросов)" in text
+    assert (
+        f"## tune ({len(TUNE)} вопросов)" in text
+        and f"## control ({len(CONTROL)} вопросов)" in text
+    )
     assert "recall@3" in text
     assert (no_index.params.threshold, no_index.params.k) == (0.7, 3)
 
@@ -159,7 +164,7 @@ def test_command_takes_defaults_from_config_and_one_split(tmp_path, no_index):
 
     text = run(args, search_factory=no_index)
 
-    assert "## control (45 вопросов)" in text and "## tune" not in text
+    assert f"## control ({len(CONTROL)} вопросов)" in text and "## tune" not in text
     assert (no_index.params.threshold, no_index.params.k) == (0.8, 5)
 
 
@@ -178,8 +183,8 @@ def test_evaluate_retrieval_uses_all_questions_of_split():
 
     reports = evaluate_retrieval(dataset, "control", search, DOCS, 5)
 
-    assert [r.questions for r in reports] == [45]
-    assert len(search.calls) == 45
+    assert [r.questions for r in reports] == [len(CONTROL)]
+    assert len(search.calls) == len(CONTROL)
 
 
 class FakeEvaluator:
@@ -204,7 +209,7 @@ def test_command_with_agent_adds_answer_metrics_per_split(tmp_path, no_index):
     evaluator = FakeEvaluator()
     seen = {}
 
-    def factory(config, manuals, search, params, source_dir, output_dir, *, read_cache):
+    def factory(config, manuals, search, params, source_dir, output_dir, *, read_cache, **_):
         seen["read_cache"] = read_cache
         return evaluator
 
@@ -213,17 +218,19 @@ def test_command_with_agent_adds_answer_metrics_per_split(tmp_path, no_index):
     text = run(args, search_factory=no_index, evaluator_factory=factory)
 
     assert seen == {"read_cache": False}
-    assert len(evaluator.asked) == 150
-    assert text.count("correctness (вопросы с ответом) | 1.00 (63/63)") == 1
-    assert text.count("correctness (вопросы с ответом) | 1.00 (27/27)") == 1
-    assert text.count("refusal (ловушки и вопросы без ответа) | 1.00 (42/42)") == 1
+    assert len(evaluator.asked) == len(TUNE) + len(CONTROL)
+    for split in (TUNE, CONTROL):
+        answers = sum(q.type == "answer" for q in split)
+        assert f"correctness (вопросы с ответом) | 1.00 ({answers}/{answers})" in text
+        refusals = len(split) - answers
+        assert f"refusal (ловушки и вопросы без ответа) | 1.00 ({refusals}/{refusals})" in text
     assert "ответы агента: да" in text
 
 
 def test_command_reads_cache_by_default(tmp_path, no_index):
     seen = {}
 
-    def factory(config, manuals, search, params, source_dir, output_dir, *, read_cache):
+    def factory(config, manuals, search, params, source_dir, output_dir, *, read_cache, **_):
         seen["read_cache"] = read_cache
         return FakeEvaluator()
 
@@ -239,3 +246,130 @@ def test_retrieval_only_does_not_build_evaluator(tmp_path, no_index):
     text = run(parse_args(["--output-dir", str(tmp_path), "--retrieval-only"]), no_index, factory)
 
     assert "ответы агента: нет (--retrieval-only)" in text and "correctness" not in text
+
+
+def _index_check_fixture(tmp_path):
+    import numpy as np
+
+    from app.config.manuals import ManualsConfig
+    from app.rag.starter import starter_document_id
+    from app.rag.store import NumpyBm25Store
+    from app.rag.types import Chunk
+    from tests.pdf_fixtures import make_pdf
+
+    source = tmp_path / "src"
+    source.mkdir()
+    body = "w " * 40
+    make_pdf(source / "a.pdf", [body, body, "short"])  # на третьей странице слов мало
+    manuals = ManualsConfig.model_validate(
+        {"manuals": [{"file": "a.pdf", "title": "A РЭ", "engine_models": ["A"]}]}
+    )
+    store = NumpyBm25Store(tmp_path / "index")
+    doc = starter_document_id("a.pdf")
+    chunks = [
+        Chunk("text", doc, 1, "", ("A",)),
+        Chunk("a | b", doc, 1, "", ("A",), is_table=True),
+    ]
+    store.add_document(chunks, np.ones((2, 3), dtype=np.float32))
+    return manuals, source, store
+
+
+def test_index_check_lists_lost_text_pages_and_table_chunks(tmp_path):
+    from app.rag.evaluate.index_check import check_index, render_index_check, text_pages
+
+    manuals, source, store = _index_check_fixture(tmp_path)
+
+    assert text_pages(source / "a.pdf") == [1, 2]
+    [check] = check_index(manuals, source, store)
+
+    assert (check.title, check.text_pages, check.lost_pages, check.table_chunks) == (
+        "A РЭ",
+        2,
+        [2],
+        1,
+    )
+    assert "| A РЭ | 2 | 1 (2…) | 1 |" in render_index_check([check])
+
+
+def test_index_check_flag_prints_the_table_without_running_the_set(tmp_path, monkeypatch):
+    import app.rag.evaluate.runner as runner_module
+    from app.rag.evaluate.index_check import check_index
+
+    manuals, source, store = _index_check_fixture(tmp_path)
+    seen = {}
+
+    def index_factory(manuals_, rag, source_dir, output_dir):
+        seen["output"] = output_dir
+        return store, None
+
+    # Папка руководств в .env — другая: проверяем разметку на PDF фикстуры
+    monkeypatch.setattr(
+        runner_module, "check_index", lambda m, s, st: check_index(manuals, source, st)
+    )
+
+    text = run(
+        parse_args(["--index-check", "--output-dir", str(tmp_path)]), index_factory=index_factory
+    )
+
+    assert "Табличных фрагментов" in text and "| A РЭ | 2 | 1 (2…) | 1 |" in text
+    assert seen["output"] == tmp_path
+
+
+def test_hit_counts_any_of_the_references():
+    q = question(alt=[{"doc": "B РЭ", "page": 3}])
+
+    assert RetrievalOutcome(q, [Passage("B РЭ", 3, "t")]).hit
+    assert RetrievalOutcome(q, [Passage("A РЭ", 10, "t")]).hit
+    assert not RetrievalOutcome(q, [Passage("B РЭ", 4, "t")]).hit
+
+
+def test_table_recall_counts_only_questions_tagged_table():
+    outcomes = [
+        RetrievalOutcome(question(tags=["table"]), [Passage("A РЭ", 10, "t")]),
+        RetrievalOutcome(question(tags=["table"], page=20), [Passage("A РЭ", 10, "t")]),
+        RetrievalOutcome(question(), []),
+    ]
+
+    m = retrieval_metrics(outcomes, DOCS, 5)
+
+    assert (m.table_answered, m.table_hits, m.table_recall) == (2, 1, 0.5)
+    assert (m.answered, m.hits) == (3, 1)
+
+
+def test_report_shows_table_recall_only_when_there_are_table_questions():
+    with_tables = retrieval_metrics(
+        [RetrievalOutcome(question(tags=["table"]), [Passage("A РЭ", 10, "t")])], DOCS, 5
+    )
+    without = retrieval_metrics([RetrievalOutcome(question(), [])], DOCS, 5)
+    when = datetime(2026, 1, 1)
+
+    assert "recall@5 на табличных вопросах | 1.00 (1/1)" in render_report(
+        [SplitReport("tune", 1, with_tables)], {}, when
+    )
+    assert "табличных" not in render_report([SplitReport("tune", 1, without)], {}, when)
+
+
+def test_report_shows_document_choice_share_when_there_are_such_questions():
+    from app.rag.evaluate.answer_metrics import AnswerMetrics
+
+    metrics = AnswerMetrics(
+        questions=2,
+        errors=0,
+        answerable=2,
+        correct=1,
+        judged=2,
+        faithful=2,
+        must_refuse=0,
+        refused=0,
+        false_refusals=0,
+        foreign_references=0,
+        prompt_tokens=0,
+        completion_tokens=0,
+        document_questions=2,
+        document_used=1,
+    )
+    retrieval = retrieval_metrics([], DOCS, 5)
+
+    text = render_report([SplitReport("tune", 2, retrieval, metrics)], {}, datetime(2026, 1, 1))
+
+    assert "ответ по запрошенному руководству | 0.50 (1/2)" in text

@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.rag.evaluate.answers import AgentAnswer
-from app.rag.evaluate.dataset import Question, QuestionType
+from app.rag.evaluate.dataset import Question, QuestionType, Tag
 from app.rag.evaluate.judge import Verdict
 
 
@@ -32,6 +32,21 @@ def foreign_references(
     ]
 
 
+def asked_document_used(
+    answer_text: str, question: Question, documents: Mapping[str, tuple[str, ...]]
+) -> bool:
+    """Ответ ссылается на запрошенное руководство и не ссылается на другое того же двигателя."""
+    text = _normalize(answer_text)
+    wanted = {doc for doc, _ in question.references}
+    others = [
+        title
+        for title, engines in documents.items()
+        if question.engine_model in engines and title not in wanted
+    ]
+    cited = any(_normalize(title) in text for title in wanted)
+    return cited and not any(_normalize(title) in text for title in others)
+
+
 @dataclass(frozen=True)
 class AnswerMetrics:
     """Метрики ответа: correctness, faithfulness, refusal, ложные отказы, ссылки на чужое."""
@@ -48,6 +63,8 @@ class AnswerMetrics:
     foreign_references: int
     prompt_tokens: int
     completion_tokens: int
+    document_questions: int = 0
+    document_used: int = 0
 
 
 def answer_metrics(
@@ -56,7 +73,14 @@ def answer_metrics(
     judged = [o for o in outcomes if o.verdict is not None and o.answer.error is None]
     answerable = [o for o in judged if o.question.type == QuestionType.ANSWER]
     must_refuse = [o for o in judged if o.question.type != QuestionType.ANSWER]
+    document_asked = [
+        o for o in outcomes if Tag.DOCUMENT in o.question.tags and o.answer.error is None
+    ]
     return AnswerMetrics(
+        document_questions=len(document_asked),
+        document_used=sum(
+            asked_document_used(o.answer.text, o.question, documents) for o in document_asked
+        ),
         questions=len(outcomes),
         errors=len(outcomes) - len(judged),
         answerable=len(answerable),

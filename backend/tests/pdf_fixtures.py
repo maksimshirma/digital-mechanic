@@ -72,3 +72,28 @@ def make_figure_pdf(path: Path, figures: list[tuple[int, str | None]], text: str
     pdf.save(path)
     pdf.close()
     return path
+
+
+def make_value_list_pdf(path: Path, rows: list[tuple[str, str, str]]):
+    """Таблица «подпись — значение» без горизонтальных линий между строками.
+
+    Подпись переносится на две строки, значение стоит на уровне второй, как в ГОСТ-приложениях
+    с моментами затяжки. Строка таблицы — `(первая строка подписи, вторая, значение)`.
+    """
+    pdf = pymupdf.open()
+    page = pdf.new_page()
+    x0, x1, xm, y0, h = 100, 500, 380, 100, 17
+    page.draw_rect(pymupdf.Rect(x0, y0, x1, y0 + h * (1 + 2 * len(rows) + 1)), width=0.8)
+    page.draw_line((xm, y0), (xm, y0 + h * (1 + 2 * len(rows) + 1)), width=0.8)
+    page.draw_line((x0, y0 + h), (x1, y0 + h), width=0.8)
+    page.insert_text((x0 + 4, y0 + 12), "Joint", fontsize=10)
+    page.insert_text((xm + 4, y0 + 12), "Torque", fontsize=10)
+    y = y0 + h + 12
+    for first, second, value in rows:
+        page.insert_text((x0 + 4, y), first, fontsize=10)
+        page.insert_text((x0 + 4, y + h), second, fontsize=10)
+        page.insert_text((xm + 4, y + h), value, fontsize=10)
+        y += 2 * h
+    pdf.save(path)
+    pdf.close()
+    return path

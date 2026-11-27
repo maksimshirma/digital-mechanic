@@ -8,6 +8,7 @@ import bm25s
 import numpy as np
 import Stemmer
 
+from app.rag.glossary import normalize_for_words
 from app.rag.types import Chunk, Figure
 
 CHUNKS_FILE = "chunks.json"
@@ -24,7 +25,11 @@ class Hit:
 class IndexStore(Protocol):
     """Хранилище индекса: векторы и поиск по словам. Реализация заменяема."""
 
-    def add_document(self, chunks: list[Chunk], vectors: np.ndarray) -> None: ...
+    def add_document(self, chunks: list[Chunk], vectors: np.ndarray, version: int = 0) -> None: ...
+
+    def document_version(self, document_id: str) -> int: ...
+
+    def is_archived(self, document_id: str) -> bool: ...
 
     def remove_document(self, document_id: str) -> None: ...
 
@@ -41,8 +46,19 @@ class IndexStore(Protocol):
     ) -> list[Hit]: ...
 
 
-def _tokens(texts: list[str]):
-    return bm25s.tokenize(texts, stemmer=_STEMMER, stopwords=None, show_progress=False)
+# Слово из двух и более знаков или одна цифра: «S=17», «9» не теряются
+_TOKEN = r"(?u)\b(?:\w\w+|\d)\b"
+
+
+def _tokens(texts: list[str], **options):
+    return bm25s.tokenize(
+        [normalize_for_words(text) for text in texts],
+        token_pattern=_TOKEN,
+        stemmer=_STEMMER,
+        stopwords=None,
+        show_progress=False,
+        **options,
+    )
 
 
 def _chunk_to_json(chunk: Chunk) -> dict:
@@ -52,6 +68,8 @@ def _chunk_to_json(chunk: Chunk) -> dict:
         "page": chunk.page,
         "section": chunk.section,
         "engine_models": list(chunk.engine_models),
+        "is_table": chunk.is_table,
+        "context": chunk.context,
         "figures": [
             {"page": f.page, "path": str(f.path), "caption": f.caption} for f in chunk.figures
         ],
@@ -66,6 +84,8 @@ def _chunk_from_json(data: dict) -> Chunk:
         section=data["section"],
         engine_models=tuple(data["engine_models"]),
         figures=tuple(Figure(f["page"], Path(f["path"]), f["caption"]) for f in data["figures"]),
+        is_table=data.get("is_table", False),
+        context=data.get("context", ""),
     )
 
 
@@ -83,6 +103,7 @@ class NumpyBm25Store:
         self._chunks: list[Chunk] = []
         self._vectors = np.zeros((0, 0), dtype=np.float32)
         self._archived: set[str] = set()
+        self._versions: dict[str, int] = {}
         self._bm25: bm25s.BM25 | None = None
         self._load()
 
@@ -93,6 +114,7 @@ class NumpyBm25Store:
         data = json.loads(chunks_path.read_text(encoding="utf-8"))
         self._chunks = [_chunk_from_json(item) for item in data["chunks"]]
         self._archived = set(data["archived"])
+        self._versions = dict(data.get("versions", {}))
         self._vectors = np.load(self.directory / VECTORS_FILE)
         self._rebuild_bm25()
 
@@ -101,6 +123,7 @@ class NumpyBm25Store:
         payload = {
             "chunks": [_chunk_to_json(c) for c in self._chunks],
             "archived": sorted(self._archived),
+            "versions": self._versions,
         }
         # Сначала векторы, потом метаданные: по chunks.json индекс считается целым
         vectors_tmp = self.directory / f"{VECTORS_FILE}.tmp.npy"
@@ -115,15 +138,23 @@ class NumpyBm25Store:
             self._bm25 = None
             return
         retriever = bm25s.BM25()
-        retriever.index(_tokens([c.text for c in self._chunks]), show_progress=False)
+        retriever.index(_tokens([c.search_text for c in self._chunks]), show_progress=False)
         self._bm25 = retriever
 
-    def add_document(self, chunks: list[Chunk], vectors: np.ndarray) -> None:
+    def is_archived(self, document_id: str) -> bool:
+        return document_id in self._archived
+
+    def document_version(self, document_id: str) -> int:
+        """Версия разбора, которой документ попал в индекс; 0 — индекс старого формата."""
+        return self._versions.get(document_id, 0)
+
+    def add_document(self, chunks: list[Chunk], vectors: np.ndarray, version: int = 0) -> None:
         if len(chunks) != len(vectors):
             raise ValueError("число векторов не совпадает с числом фрагментов")
         if not chunks:
             return
         self._chunks.extend(chunks)
+        self._versions[chunks[0].document_id] = version
         self._vectors = (
             vectors.astype(np.float32)
             if self._vectors.size == 0
@@ -139,6 +170,7 @@ class NumpyBm25Store:
         self._chunks = [self._chunks[i] for i in keep]
         self._vectors = self._vectors[keep]
         self._archived.discard(document_id)
+        self._versions.pop(document_id, None)
         self._rebuild_bm25()
         self._save()
 
@@ -176,9 +208,7 @@ class NumpyBm25Store:
     def search_words(self, query: str, k: int, document_ids: set[str] | None = None) -> list[Hit]:
         if self._bm25 is None:
             return []
-        query_tokens = bm25s.tokenize(
-            [query], stemmer=_STEMMER, stopwords=None, return_ids=False, show_progress=False
-        )
+        query_tokens = _tokens([query], return_ids=False)
         mask = self._mask(document_ids)
         if not mask.any():
             return []

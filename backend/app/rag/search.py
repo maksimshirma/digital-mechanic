@@ -3,6 +3,8 @@ from typing import Protocol
 
 from app.agent.search import Passage
 from app.rag.embeddings import Embedder
+from app.rag.glossary import Glossary
+from app.rag.reranker import Reranker
 from app.rag.store import IndexStore
 from app.rag.types import Chunk
 
@@ -17,6 +19,7 @@ class SearchSettings:
 
     threshold: float
     k: int = 5
+    max_per_document: int = 3  # квота: от одного документа в выдаче без выбора документа
 
 
 class EngineDocuments(Protocol):
@@ -41,20 +44,29 @@ class HybridManualSearch:
         embedder: Embedder,
         documents: EngineDocuments,
         settings: SearchSettings,
+        glossary: Glossary | None = None,
+        reranker: Reranker | None = None,
     ) -> None:
         self._store = store
         self._embedder = embedder
         self._documents = documents
         self._settings = settings
+        self._glossary = glossary or Glossary()
+        self._reranker = reranker
 
-    def search(self, engine_model: str, query: str) -> list[Passage]:
+    def documents(self, engine_model: str) -> list[str]:
+        return sorted(self._documents.searchable_documents(engine_model).values())
+
+    def search(self, engine_model: str, query: str, document: str | None = None) -> list[Passage]:
         titles = self._documents.searchable_documents(engine_model)
+        if document is not None:
+            titles = {id_: title for id_, title in titles.items() if title == document}
         if not titles:
             return []
         ids = set(titles)
         vector = self._embedder.embed_queries([query])[0]
         by_vector = self._store.search_vectors(vector, ALL_VECTORS, ids)
-        by_words = self._store.search_words(query, CANDIDATES, ids)
+        by_words = self._store.search_words(self._glossary.expand(query), CANDIDATES, ids)
         cosine = {hit.chunk: hit.score for hit in by_vector}
         scores: dict[Chunk, float] = {}
         for ranked in (by_vector[:CANDIDATES], by_words):
@@ -65,7 +77,34 @@ class HybridManualSearch:
             for chunk in sorted(scores, key=lambda c: -scores[c])
             if cosine.get(chunk, -1.0) >= self._settings.threshold
         ]
-        return [
-            Passage(titles[chunk.document_id], chunk.page, chunk.text)
-            for chunk in passed[: self._settings.k]
-        ]
+        if self._reranker is not None and passed:
+            passed = self._rerank(query, passed[:CANDIDATES])
+        chosen = passed[: self._settings.k] if document else self._with_quota(passed)
+        return [Passage(titles[c.document_id], c.page, c.text) for c in chosen]
+
+    def _rerank(self, query: str, candidates: list[Chunk]) -> list[Chunk]:
+        """Кандидаты выше порога по оценке кросс-энкодера; при равных оценках — порядок RRF."""
+        scores = self._reranker.score(query, [c.search_text for c in candidates])
+        order = sorted(range(len(candidates)), key=lambda i: (-scores[i], i))
+        return [candidates[i] for i in order]
+
+    def _with_quota(self, ranked: list[Chunk]) -> list[Chunk]:
+        """Не больше квоты фрагментов от одного документа, пока у других есть фрагменты выше порога.
+
+        Если других нет, квота не действует: оставшиеся места занимают отложенные фрагменты.
+        """
+        k, cap = self._settings.k, self._settings.max_per_document
+        taken: list[Chunk] = []
+        postponed: list[Chunk] = []
+        per_document: dict[str, int] = {}
+        for chunk in ranked:
+            if len(taken) == k:
+                break
+            if per_document.get(chunk.document_id, 0) < cap:
+                per_document[chunk.document_id] = per_document.get(chunk.document_id, 0) + 1
+                taken.append(chunk)
+            else:
+                postponed.append(chunk)
+        taken += postponed[: k - len(taken)]
+        # порядок выдачи — по рангу RRF, как без квоты
+        return sorted(taken, key=ranked.index)

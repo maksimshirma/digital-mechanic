@@ -6,6 +6,7 @@ from app.config.agent import AgentConfig
 from app.config.agent_checks import check_agent
 from app.config.external_services import ExternalServices
 from app.config.fleet_groups import FleetGroupsConfig
+from app.config.glossary import GlossaryConfig
 from app.config.limits import LimitsConfig
 from app.config.manuals import ManualsConfig, RagConfig
 from app.config.rules_checks import check_rules
@@ -20,6 +21,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "external-services.yaml": ExternalServices,
     "scenarios.yaml": ScenariosConfig,
     "fleet-groups.yaml": FleetGroupsConfig,
+    "glossary.yaml": GlossaryConfig,
     "limits.yaml": LimitsConfig,
     "manuals.yaml": ManualsConfig,
     "rag.yaml": RagConfig,

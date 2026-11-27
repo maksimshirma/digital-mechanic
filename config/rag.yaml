@@ -4,3 +4,6 @@ embedding_model: intfloat/multilingual-e5-base
 # наборе (docs/rag-retrieval/tuning.md).
 similarity_threshold: 0.8
 top_k: 5
+max_per_document: 3
+# Re-ranking кросс-энкодером поверх 20 кандидатов; пусто — выключен, например BAAI/bge-reranker-v2-m3.
+reranker_model: ""

@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.agent.search import ManualSearch, Passage
-from app.rag.evaluate.dataset import Question, QuestionType
+from app.rag.evaluate.dataset import Question, QuestionType, Tag
 
 
 @dataclass(frozen=True)
@@ -15,9 +15,8 @@ class RetrievalOutcome:
     @property
     def hit(self) -> bool:
         """Эталонные документ и страница в выдаче: страница совпадает точно."""
-        return any(
-            p.document == self.question.doc and p.page == self.question.page for p in self.passages
-        )
+        references = self.question.references
+        return any((p.document, p.page) in references for p in self.passages)
 
     def foreign(self, documents: Mapping[str, tuple[str, ...]]) -> list[Passage]:
         """Фрагменты из руководств, которые не относятся к двигателю ТС вопроса."""
@@ -41,10 +40,16 @@ class RetrievalMetrics:
     no_answer: int
     no_answer_empty: int
     foreign_passages: int
+    table_answered: int = 0
+    table_hits: int = 0
 
     @property
     def recall(self) -> float | None:
         return self.hits / self.answered if self.answered else None
+
+    @property
+    def table_recall(self) -> float | None:
+        return self.table_hits / self.table_answered if self.table_answered else None
 
 
 def retrieval_metrics(
@@ -54,6 +59,7 @@ def retrieval_metrics(
         return [o for o in outcomes if o.question.type == kind]
 
     answered, traps, no_answer = (of(kind) for kind in QuestionType)
+    tables = [o for o in answered if Tag.TABLE in o.question.tags]
     return RetrievalMetrics(
         k=k,
         answered=len(answered),
@@ -63,4 +69,6 @@ def retrieval_metrics(
         no_answer=len(no_answer),
         no_answer_empty=sum(not o.passages for o in no_answer),
         foreign_passages=sum(len(o.foreign(documents)) for o in outcomes),
+        table_answered=len(tables),
+        table_hits=sum(o.hit for o in tables),
     )

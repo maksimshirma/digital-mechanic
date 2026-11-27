@@ -18,7 +18,13 @@ class ManualSearch(Protocol):
     @property
     def available(self) -> bool: ...
 
-    def search(self, engine_model: str, query: str) -> list[Passage]: ...
+    def search(
+        self, engine_model: str, query: str, document: str | None = None
+    ) -> list[Passage]: ...
+
+    def documents(self, engine_model: str) -> list[str]:
+        """Названия руководств двигателя, по которым идёт поиск."""
+        ...
 
 
 class UnavailableSearch:
@@ -26,5 +32,8 @@ class UnavailableSearch:
 
     available = False
 
-    def search(self, engine_model: str, query: str) -> list[Passage]:
+    def search(self, engine_model: str, query: str, document: str | None = None) -> list[Passage]:
+        return []
+
+    def documents(self, engine_model: str) -> list[str]:
         return []

@@ -59,7 +59,9 @@ class LlmAnswerEvaluator:
         search: ManualSearch,
         search_params: dict[str, object],
         cache: DiskCache,
+        concurrency: int = CONCURRENCY,
     ) -> None:
+        self._concurrency = concurrency
         self._settings = settings
         self._texts = texts
         self._agent_config = agent_config
@@ -100,14 +102,17 @@ class LlmAnswerEvaluator:
                 model=settings.llm_model,
                 search_params=self._search_params,
             )
-            gate = asyncio.Semaphore(CONCURRENCY)
+            gate = asyncio.Semaphore(self._concurrency)
 
             async def one(question: Question) -> AnswerOutcome:
                 async with gate:
                     answer = await runner.answer(question)
                     verdict = None
                     if answer.error is None:
-                        reference = pages.text(question.doc, question.page) if question.doc else ""
+                        reference = "\n\n".join(
+                            f"{doc}, стр. {page}: {pages.text(doc, page)}"
+                            for doc, page in question.references
+                        )
                         verdict = await judge.judge(question, answer, reference)
                     return AnswerOutcome(question, answer, verdict)
 

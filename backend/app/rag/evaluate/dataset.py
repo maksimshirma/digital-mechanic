@@ -24,6 +24,12 @@ class AnswerKind(StrEnum):
     CAN_DRIVE = "can_drive"  # «можно ли ехать»
 
 
+class Tag(StrEnum):
+    TABLE = "table"  # ответ — строка таблицы
+    DOCUMENT = "document"  # механик просит конкретное руководство
+    ABBREVIATION = "abbreviation"  # в вопросе автомобильное сокращение
+
+
 class Split(StrEnum):
     TUNE = "tune"  # подбор порога, k и нарезки
     CONTROL = "control"  # контроль: при настройке не используется
@@ -37,8 +43,23 @@ SPLIT_COMPOSITION = {
 }
 
 
+class Reference(BaseModel):
+    """Второй эталон: где в РЭ и РК значения разные, верен любой из документов."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    doc: str = Field(min_length=1)
+    page: int = Field(ge=1)
+
+
+# Вопросы с метками (`tags`) — дополнение к основному набору из 150 вопросов
+EXTRA_COUNTS = {Tag.TABLE: 30, Tag.DOCUMENT: 15}
+ABBREVIATION_RANGE = (5, 10)
+CONTROL_SHARE = 0.3
+
+
 class Question(BaseModel):
-    """Вопрос набора: `doc` и `page` — эталон (у `no_answer` пусты)."""
+    """Вопрос набора: `doc` и `page` — эталон (у `no_answer` пусты), `alt` — запасные эталоны."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -50,6 +71,14 @@ class Question(BaseModel):
     doc: str | None = None  # название документа, как в config/manuals.yaml
     page: int | None = Field(default=None, ge=1)  # страница PDF, с 1
     split: Split
+    tags: list[Tag] = []
+    alt: list[Reference] = []
+
+    @property
+    def references(self) -> list[tuple[str, int]]:
+        """Все верные пары (документ, страница): основной эталон и запасные."""
+        main = [(self.doc, self.page)] if self.doc and self.page else []
+        return main + [(r.doc, r.page) for r in self.alt]
 
 
 class Dataset(BaseModel):
@@ -85,10 +114,12 @@ def validate_dataset(
     (если не передано, существование страницы не проверяется).
     """
     errors: list[str] = []
-    questions = dataset.questions
-    for item, count in Counter(q.id for q in questions).items():
+    all_questions = dataset.questions
+    for item, count in Counter(q.id for q in all_questions).items():
         if count > 1:
             errors.append(f"{item}: id повторяется")
+    questions = [q for q in all_questions if not q.tags]  # основной набор
+    errors += _extra_errors([q for q in all_questions if q.tags])
     if len(questions) != sum(COMPOSITION.values()):
         errors.append(f"вопросов {len(questions)}, нужно {sum(COMPOSITION.values())}")
     counts = Counter(q.type for q in questions)
@@ -104,7 +135,29 @@ def validate_dataset(
                 )
     engines = {engine for models in documents.values() for engine in models}
     errors += _engine_balance(questions, engines)
-    errors += [e for q in questions for e in _question_errors(q, documents, page_counts)]
+    errors += [e for q in all_questions for e in _question_errors(q, documents, page_counts)]
+    return errors
+
+
+def _extra_errors(extras: list[Question]) -> list[str]:
+    """Вопросы с метками: число по меткам, доля контроля около 30%, только вопросы с ответом."""
+    if not extras:
+        return []
+    errors = [
+        f"{q.id}: вопрос с меткой должен быть с ответом" for q in extras if q.type != "answer"
+    ]
+    for tag in Tag:
+        tagged = [q for q in extras if tag in q.tags]
+        count = len(tagged)
+        need = EXTRA_COUNTS.get(tag)
+        if need is not None and count != need:
+            errors.append(f"метка {tag.value}: {count} вопросов, нужно {need}")
+        low, high = ABBREVIATION_RANGE
+        if tag == Tag.ABBREVIATION and not low <= count <= high:
+            errors.append(f"метка {tag.value}: {count} вопросов, нужно {low}–{high}")
+        control = sum(q.split == Split.CONTROL for q in tagged)
+        if tagged and abs(control - round(CONTROL_SHARE * count)) > 1:
+            errors.append(f"метка {tag.value}: в контроле {control} из {count}, нужно около 30%")
     return errors
 
 
@@ -149,6 +202,22 @@ def _question_errors(
         errors.append(f"{q.id}: ловушка должна ссылаться на руководство другого двигателя")
     if page_counts is not None and not 1 <= q.page <= page_counts.get(q.doc, 0):
         errors.append(f"{q.id}: страницы {q.page} нет в PDF «{q.doc}»")
+    return errors + _alt_errors(q, documents, page_counts)
+
+
+def _alt_errors(
+    q: Question, documents: Mapping[str, tuple[str, ...]], page_counts: Mapping[str, int] | None
+) -> list[str]:
+    errors = []
+    if q.alt and q.type != QuestionType.ANSWER:
+        errors.append(f"{q.id}: запасные эталоны alt только у вопроса с ответом")
+    for ref in q.alt:
+        if ref.doc not in documents:
+            errors.append(f"{q.id}: alt — документа «{ref.doc}» нет в манифесте")
+        elif q.engine_model not in documents[ref.doc]:
+            errors.append(f"{q.id}: alt — «{ref.doc}» не относится к двигателю {q.engine_model}")
+        elif page_counts is not None and not 1 <= ref.page <= page_counts.get(ref.doc, 0):
+            errors.append(f"{q.id}: alt — страницы {ref.page} нет в PDF «{ref.doc}»")
     return errors
 
 
