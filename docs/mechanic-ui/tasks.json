@@ -14,7 +14,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -28,7 +28,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
@@ -48,7 +48,7 @@
         "Тесты pytest покрывают критерии задачи",
         "uv run pytest, uv run ruff check и uv run ruff format --check проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
@@ -67,7 +67,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -84,7 +84,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3",
         "T4"
@@ -104,7 +104,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1",
         "T5"
@@ -125,7 +125,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2",
         "T6",
@@ -144,7 +144,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3",
         "T7"
@@ -164,7 +164,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T4"
       ]
@@ -182,7 +182,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T5",
         "T9"
@@ -202,7 +202,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T10"
       ]
@@ -223,7 +223,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T9"
       ]
@@ -239,7 +239,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1",
         "T6"
