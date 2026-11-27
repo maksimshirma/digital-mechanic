@@ -20,6 +20,7 @@ data/index/
 data/uploads/
 data/eval/
 data/eval150/
+data/certs/
 *.db
 *.sqlite
 

@@ -68,6 +68,10 @@ services:
       dockerfile: docker/frontend.Dockerfile
     ports:
       - "0.0.0.0:8080:80"
+      # HTTPS для телефона в локальной сети: голос, камера и вход требуют HTTPS
+      - "0.0.0.0:8443:443"
+    volumes:
+      - ./data/certs:/etc/nginx/certs
     depends_on:
       backend:
         condition: service_healthy
