@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from app.adapters.result import FailureScenario
 from app.agent.context import SessionFacts
 from app.agent.loop import AgentResult, Llm
 from app.hooks.response import ResponseHook, cited_text, observations, step_fragments
@@ -12,6 +13,11 @@ Status = Literal["green", "yellow", "red", "gray"]
 # Аномалия без ссылок допустима: в руководстве нет данных (S20), модель не уверена (S14),
 # код не подходит к двигателю (S19)
 NO_REFERENCE_SCENARIOS = frozenset({"S14", "S19", "S20"})
+
+# Сценарии, после которых механик повторяет запись, и сценарий лимита подписки: фронт получает
+# от них только признаки, коды наружу не уходят
+RETRY_RECORD_SCENARIOS = frozenset({"S30", "S40", "S41", "S42"})
+SUBSCRIPTION_LIMIT_SCENARIO = FailureScenario.LIMIT_EXCEEDED.value
 
 
 class InvalidVerdict(Exception):
@@ -48,7 +54,8 @@ class CodeBlock(BaseModel):
     status: Status
     action: str
     urgency: str | None
-    scenario: str
+    retry_record: bool
+    subscription_limit: bool
 
 
 class Verdict(BaseModel):
@@ -90,18 +97,23 @@ def make_verdict(
 ) -> Verdict:
     """Вердикт из ответа модели и результатов цикла.
 
-    Блок от кода берётся из результата `run_diagnostics` этого цикла, иначе из сохранённой
-    проверки сессии. Ссылки блока «источник» должны быть в результатах поиска цикла, а при
-    наличии хука числа с единицами в текстовых блоках — в процитированных фрагментах.
+    Блок от кода берётся из решения движка этого цикла (`facts.scenario`; текст действия и ответ
+    ML — из результата `run_diagnostics`), иначе из сохранённой проверки сессии. Ссылки блока
+    «источник» должны быть в результатах поиска цикла, а при наличии хука числа с единицами
+    в текстовых блоках — в процитированных фрагментах.
 
     Нарушение хука поднимает `HookViolation`. С `fixes` (после перегенерации) нарушение
     не поднимается, а исправляется: ссылки вне выдачи удаляются, нарушивший блок заменяется
     на «данных недостаточно»; что исправлено, дописывается в `fixes`.
     """
     found = observations(new_messages)
-    diagnostics = next((o for o in reversed(found) if "scenario" in o), None)
-    if diagnostics is not None:
-        scenario = diagnostics["scenario"]
+    diagnostics = next((o for o in reversed(found) if "constraints" in o), None)
+    if diagnostics is not None and facts is not None and facts.scenario is not None:
+        # Сценарий цикла передаёт `facts`: в результате инструмента, что видит модель, его нет
+        scenario = {
+            **facts.scenario.to_dict(),
+            "action_text": diagnostics["constraints"].get("action_text"),
+        }
         ml_status = (diagnostics.get("ml") or {}).get("status")
     elif facts is not None and facts.scenario is not None and facts.check is not None:
         scenario = {**facts.scenario.to_dict(), "action_text": None}
@@ -136,7 +148,8 @@ def make_verdict(
             status=status_color(scenario.get("urgency"), ml_status),
             action=action,
             urgency=scenario.get("urgency"),
-            scenario=scenario["scenario"],
+            retry_record=scenario["scenario"] in RETRY_RECORD_SCENARIOS,
+            subscription_limit=scenario["scenario"] == SUBSCRIPTION_LIMIT_SCENARIO,
         ),
         agent=blocks,
     )

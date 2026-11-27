@@ -44,7 +44,6 @@ type SessionProps = {
 }
 
 // Сбой записи или ML: диагноза нет, механик записывает снова в той же сессии
-const RECORD_AGAIN = new Set(['S30', 'S40', 'S41', 'S42'])
 
 // Шаги одной сессии: разговор с агентом и подготовка живут, пока механик в этой сессии
 function SessionSteps({ step, go }: SessionProps) {
@@ -98,7 +97,7 @@ function SessionSteps({ step, go }: SessionProps) {
   }
   if (step.name === 'result') {
     const last = [...agent.messages].reverse().find((message) => message.verdict)
-    const failed = !agent.running && last?.verdict && RECORD_AGAIN.has(last.verdict.code.scenario)
+    const failed = !agent.running && last?.verdict && last.verdict.code.retry_record
     // Предложение заявки: из вердикта или из ответа на пересборку черновика
     const offer = [...agent.messages].reverse().find((message) => message.ticket)?.ticket
     return (

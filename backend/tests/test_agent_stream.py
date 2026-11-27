@@ -125,7 +125,7 @@ def test_button_streams_statuses_then_text(api):
     kinds = [kind for kind, _ in got]
     assert kinds == ["status"] * 5 + ["text", "done"]
     assert got[1][1] == {"tool": "run_diagnostics"}
-    assert got[5][1]["verdict"]["code"]["scenario"] == "S11"
+    assert "scenario" not in got[5][1]["verdict"]["code"]
     with factory() as db:
         assert db.scalar(select(Check)) is not None
 

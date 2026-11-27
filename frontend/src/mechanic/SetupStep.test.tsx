@@ -124,7 +124,7 @@ test('recording lasts five seconds and cannot be stopped, then analysis opens th
 test('check_failed shows no diagnosis and records again in the same session', async () => {
   const failed = () =>
     verdictReply('gray', {
-      code: { status: 'gray', action: 'Повторите запись', urgency: null, scenario: 'S30' },
+      code: { status: 'gray', action: 'Повторите запись', urgency: null, retry_record: true, subscription_limit: false },
     })
   const mock = mockApi(routes(failed))
   render(<MechanicApp onLogout={() => {}} />)

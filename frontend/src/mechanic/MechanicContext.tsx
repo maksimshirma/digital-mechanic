@@ -3,7 +3,7 @@ import type { DemoState } from '../api/types.ts'
 import { fetchDemo, switchDemo } from './demo.ts'
 
 type Value = {
-  // Был ли во вкладке ответ S44: после него на шагах анализа видна плашка
+  // Был ли во вкладке ответ об исчерпанном лимите подписки: после него на шагах анализа видна плашка
   limitReached: boolean
   markLimit: () => void
   demo: DemoState

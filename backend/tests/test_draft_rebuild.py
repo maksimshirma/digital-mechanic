@@ -185,7 +185,10 @@ def test_scenario_without_ticket_is_409_and_agent_is_not_called(env):
             stored("S14"),
         )
 
-    assert client.post(f"/api/sessions/{sid}/draft/rebuild").status_code == 409
+    response = client.post(f"/api/sessions/{sid}/draft/rebuild")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "По этой проверке заявка не предусмотрена"
     assert state.llm.requests == []
 
 

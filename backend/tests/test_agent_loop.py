@@ -68,7 +68,7 @@ def test_tool_observation_goes_back_to_the_model(factory):
     assert second_request[-2]["tool_calls"][0]["id"] == "c1"
     tool_message = second_request[-1]
     assert tool_message["role"] == "tool" and tool_message["tool_call_id"] == "c1"
-    assert '"scenario"' in tool_message["content"]
+    assert '"constraints"' in tool_message["content"]
     with factory() as db:
         assert db.scalar(select(Check)) is not None
 

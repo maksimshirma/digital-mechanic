@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.adapters.post import Diagnosis, run_diagnosis
 from app.adapters.result import Failure, Ok
+from app.agent.context import constraints_of
 from app.agent.search import UnavailableSearch
 from app.agent.tools import Tool, ToolContext, ToolError
 from app.db.checks import add_check, stored_result
@@ -68,10 +69,8 @@ async def run_diagnostics(context: ToolContext, _: NoArgs) -> dict:
                 raise ToolError(
                     "сессия завершена", "Попросить механика начать новую сессию."
                 ) from None
-    observation: dict = {"scenario": scenario.to_dict()}
-    observation["scenario"]["action_text"] = context.texts.get(
-        f"scenario.{scenario.scenario}.action", scenario.action
-    )
+    context.decisions.append(scenario)
+    observation: dict = {"constraints": constraints_of(scenario, context.texts)}
     if isinstance(outcome, Failure):
         observation["failure"] = {"reason": outcome.reason}
     else:
@@ -82,7 +81,7 @@ async def run_diagnostics(context: ToolContext, _: NoArgs) -> dict:
 DIAGNOSTICS = Tool(
     name="run_diagnostics",
     description=(
-        "Получить результат проверки двигателя выбранного ТС: ответ ML и сценарий с ограничениями "
+        "Получить результат проверки двигателя выбранного ТС: ответ ML и ограничения проверки "
         "(действие, можно ли предлагать заявку, срочность). Аргументов нет."
     ),
     args=NoArgs,

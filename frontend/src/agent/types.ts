@@ -11,7 +11,7 @@ export type TicketOffer = {
 }
 
 export type Verdict = {
-  code: { status: VerdictStatus; action: string; urgency: string | null; scenario: string }
+  code: { status: VerdictStatus; action: string; urgency: string | null; retry_record: boolean; subscription_limit: boolean }
   agent: {
     observations: string[]
     hypotheses: string[]
@@ -27,7 +27,7 @@ export type TextEvent = {
   text: string
   verdict?: Verdict
   ticket?: TicketOffer
-  scenario?: string
+  subscription_limit?: boolean
 }
 
 export type AgentEvent =

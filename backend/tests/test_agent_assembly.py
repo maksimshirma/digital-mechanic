@@ -8,7 +8,16 @@ from app.agent.assembly import build_agent, system_prompt
 from app.config.agent import AgentConfig
 from app.config.texts import load_texts
 from app.db.bootstrap import prepare_database
-from tests.agent_fixtures import FakeSearch, ScriptedLlm, button_script, make_context, say
+from tests.agent_fixtures import (
+    FakeSearch,
+    ScriptedLlm,
+    button_script,
+    calls,
+    failure,
+    make_context,
+    say,
+    tool_call,
+)
 
 TEXTS, _ = load_texts()
 CONFIG = AgentConfig(max_steps=6, language="ru")
@@ -48,6 +57,33 @@ def agent(factory, llm):
     )
 
 
+def test_model_facing_texts_do_not_mention_scenarios():
+    texts = [system_prompt(TEXTS, CONFIG), TEXTS["agent.draft_request"]]
+
+    assert all("сценари" not in text.lower() for text in texts)
+    assert "ограничения проверки" in texts[0].lower()
+
+
+def test_verdict_of_failed_cycle_gets_flag_from_engine_decision_not_from_model(factory):
+    llm = ScriptedLlm(calls(tool_call("c1", "run_diagnostics")), say("{}"))
+    context = make_context(factory, ml_outcome=failure())
+    entry = build_agent(
+        llm=llm,
+        tool_context=context,
+        texts=TEXTS,
+        config=CONFIG,
+        today=lambda: date(2026, 11, 26),
+    )
+
+    result = asyncio.run(entry.get_result([]))
+
+    code = result.verdict["code"]
+    assert code["retry_record"] is True and code["subscription_limit"] is False
+    assert "scenario" not in code
+    tool_message = llm.requests[1][0][-1]
+    assert "S42" not in tool_message["content"] and "scenario" not in tool_message["content"]
+
+
 def test_button_and_chat_requests_use_the_context_builder_with_scenario(factory):
     llm = ScriptedLlm(*button_script(), say("Ответ на вопрос"))
     entry = agent(factory, llm)
@@ -62,7 +98,8 @@ def test_button_and_chat_requests_use_the_context_builder_with_scenario(factory)
         assert "2026-11-26" in request[1]["content"]
     # В кнопке проверки ещё нет, после неё сценарий и ограничения идут в контекст чата
     assert "Валидной проверки в сессии нет" in button_request[1]["content"]
-    assert '"scenario": "S11"' in chat_request[1]["content"]
+    assert '"constraints"' in chat_request[1]["content"]
+    assert "S11" not in chat_request[1]["content"]
     assert "менять их нельзя" in chat_request[1]["content"]
 
 

@@ -1,4 +1,6 @@
 import asyncio
+import json
+import re
 from decimal import Decimal
 
 import pytest
@@ -41,15 +43,18 @@ def test_registry_has_exactly_three_tools_with_schemas(factory):
 
 
 def test_diagnostics_returns_scenario_and_saves_the_check(factory):
-    registry = build_registry(make_context(factory))
+    context = make_context(factory)
+    registry = build_registry(context)
 
     observation = call(registry, "run_diagnostics")
 
     data = parse(observation.text)
     assert not observation.is_error
-    assert data["scenario"]["scenario"] == "S11"  # пример контракта: score 0.76, conf 0.73
-    assert data["scenario"]["ticket"] == "offer"
-    assert data["scenario"]["action_text"].startswith("Отклонение")
+    assert "scenario" not in data and "S11" not in observation.text
+    assert data["constraints"]["ticket"] == "offer"
+    assert data["constraints"]["action_text"].startswith("Отклонение")
+    assert set(data["constraints"]) == {"action_text", "ticket", "urgency"}
+    assert context.decisions[-1].scenario == "S11"  # пример контракта: score 0.76, conf 0.73
     assert data["ml"]["anomaly_type"] == "F08"
     assert count(factory, Check) == 1
 
@@ -62,11 +67,14 @@ def test_diagnostics_marks_post_check_as_used(factory):
 
 
 def test_diagnostics_failure_gives_failure_scenario_and_no_check(factory):
-    registry = build_registry(make_context(factory, ml_outcome=failure()))
+    context = make_context(factory, ml_outcome=failure())
+    registry = build_registry(context)
 
-    data = parse(call(registry, "run_diagnostics").text)
+    observation = call(registry, "run_diagnostics")
 
-    assert data["scenario"]["scenario"] == "S42"
+    data = parse(observation.text)
+    assert "scenario" not in data and "S42" not in observation.text
+    assert context.decisions[-1].scenario == "S42"
     assert data["failure"]["reason"] == "ML недоступен"
     assert count(factory, Check) == 0
 
@@ -184,6 +192,14 @@ def test_draft_is_refused_when_scenario_forbids_ticket(factory):
 
     assert observation.is_error
     assert count(factory, Draft) == 0
+    assert "сценари" not in observation.text.lower() and "S00" not in observation.text
+
+
+def test_tool_descriptions_do_not_mention_scenarios(factory):
+    schemas = build_registry(make_context(factory)).schemas()
+    text = json.dumps(schemas, ensure_ascii=False).lower()
+
+    assert "сценари" not in text and not re.search(r"s\d\d", text)
 
 
 @pytest.mark.parametrize(

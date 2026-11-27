@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app.access.guard import require_access
 from app.access.tokens import Role
 from app.db.bootstrap import prepare_database
+from app.db.search import get_journal
 from app.db.sessions import create_session
 from app.journal.api import router
 from app.journal.recorder import JournalRecorder
@@ -75,3 +76,55 @@ def test_unknown_session_is_404(api, session_id):
     client, _, _ = api
 
     assert client.get(f"/api/sessions/{session_id}/journal").status_code == 404
+
+
+OLD_DIAGNOSTICS = (
+    '{"scenario": {"scenario": "S11", "modifiers": [], "action": "scenario.S11.action"},'
+    ' "ml": {"status": "anomaly", "anomaly_type": "F08"}}'
+)
+FAILED_SERVICE = {
+    "service": "ml",
+    "observation": {"scenario": "S42", "reason": "unavailable", "details": "таймаут"},
+    "outcome": "error",
+}
+
+
+def test_scenario_is_not_in_response_but_stays_in_storage(api):
+    client, recorder, session_id = api
+    recorder.record(
+        "step",
+        {
+            "outcome": "tool_calls",
+            "calls": [
+                {"name": "run_diagnostics", "arguments": {}, "observation": OLD_DIAGNOSTICS},
+                {"name": "search_manual", "arguments": {}, "observation": "{}"},
+            ],
+        },
+    )
+    recorder.record("service", FAILED_SERVICE)
+
+    response = client.get(f"/api/sessions/{session_id}/journal")
+
+    body = response.text
+    assert "scenario" not in body and "S11" not in body and "S42" not in body
+    step, service = response.json()
+    assert '"ml"' in step["calls"][0]["observation"]  # ответ ML остаётся
+    assert service["observation"] == {"reason": "unavailable", "details": "таймаут"}
+    assert step["calls"][1]["observation"] == "{}"
+    factory = client.app.state.session_factory
+    with factory() as db:
+        stored = [s.content for s in get_journal(db, 1)]
+    assert "S11" in stored[0]["calls"][0]["observation"]
+    assert stored[1]["observation"]["scenario"] == "S42"
+
+
+def test_non_json_observation_is_left_as_is(api):
+    client, recorder, session_id = api
+    recorder.record(
+        "step",
+        {"calls": [{"name": "run_diagnostics", "arguments": {}, "observation": "ошибка: сбой"}]},
+    )
+
+    (step,) = client.get(f"/api/sessions/{session_id}/journal").json()
+
+    assert step["calls"][0]["observation"] == "ошибка: сбой"

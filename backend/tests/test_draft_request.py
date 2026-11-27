@@ -163,7 +163,7 @@ def test_s13_offer_carries_warning_text_and_checks_from_verdict(factory):
 
     verdict = run_button(factory, llm, ml_outcome=s13).verdict
 
-    assert verdict["code"]["scenario"] == "S13"
+    assert "scenario" not in verdict["code"]
     assert verdict["ticket"]["warning"] == TEXTS["scenario.S13.ticket_warning"]
     assert verdict["ticket"]["checks"] == verdict["agent"]["checks"] == ["Проверить форсунки"]
     assert verdict["ticket"]["offer"] is True

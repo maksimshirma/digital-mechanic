@@ -111,13 +111,13 @@ test('a photo can be removed before sending', async () => {
   expect(bodies(mock)[0].images).toEqual(['data:image/jpeg;base64,b.jpg'])
 })
 
-test('S44 is shown as an ordinary answer', async () => {
+test('subscription limit is shown as an ordinary answer', async () => {
   mockApi([
     { path: '/api/library/documents', reply: () => json([]) },
     {
       method: 'POST',
       path: STREAM,
-      reply: () => answer('Лимит подписки исчерпан, обратитесь к администратору.', { scenario: 'S44' }),
+      reply: () => answer('Лимит подписки исчерпан, обратитесь к администратору.', { subscription_limit: true }),
     },
   ])
   render(<Chat />)

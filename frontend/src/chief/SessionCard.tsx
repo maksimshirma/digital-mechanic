@@ -26,10 +26,11 @@ function Summary({ summary }: { summary: SessionSummary }) {
                 <Chip size="small" color={STATUS_COLOR[verdict.status]} label={t(`chief.session.status.${verdict.status}`)} />
                 {verdict.action && <Typography>{verdict.action}</Typography>}
               </Stack>
-              <Typography color="text.secondary">
-                {t('chief.session.scenario')}: {summary.scenario}
-                {summary.urgency && ` · ${t('chief.session.urgency')}: ${t(`urgency.${summary.urgency}`)}`}
-              </Typography>
+              {summary.urgency && (
+                <Typography color="text.secondary">
+                  {t('chief.session.urgency')}: {t(`urgency.${summary.urgency}`)}
+                </Typography>
+              )}
             </>
           ) : (
             <Typography color="text.secondary">{t('chief.session.noVerdict')}</Typography>

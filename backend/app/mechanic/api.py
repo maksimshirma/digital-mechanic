@@ -78,7 +78,6 @@ def entry_json(entry: HistoryEntry) -> dict:
         "kind": entry.kind,
         "at": entry.at.isoformat(),
         "session_id": entry.session.public_id,
-        "scenario": check.scenario if check else None,
         "status": check.ml_response.get("status") if check else None,
         "ticket_id": ticket.ticket_id if ticket else None,
     }

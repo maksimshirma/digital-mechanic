@@ -21,7 +21,7 @@ function Probe({ step }: { step: Step }) {
   const { markLimit } = useMechanic()
   return (
     <>
-      <button onClick={markLimit}>S44</button>
+      <button onClick={markLimit}>limit</button>
       <StepBanner step={step} />
     </>
   )
@@ -36,11 +36,11 @@ function renderAt(step: Step) {
   )
 }
 
-test('limit banner appears on the analysis step after the first S44', async () => {
+test('limit banner appears on the analysis step after the first limit answer', async () => {
   renderAt({ name: 'setup', diagnosis })
   expect(screen.queryByText(ru.limit.banner)).toBeNull()
 
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'S44' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'limit' })))
 
   expect(screen.getByText(ru.limit.banner)).toBeTruthy()
 })
@@ -48,7 +48,7 @@ test('limit banner appears on the analysis step after the first S44', async () =
 test('limit banner is not shown on vehicle choice', async () => {
   renderAt({ name: 'vehicle' })
 
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'S44' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'limit' })))
 
   expect(screen.queryByText(ru.limit.banner)).toBeNull()
 })

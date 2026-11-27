@@ -7,7 +7,7 @@ export function sse(...events: [string, unknown][]): Response {
 
 export function verdict(status: Verdict['code']['status'], changes: Partial<Verdict['agent']> = {}): Verdict {
   return {
-    code: { status, action: `Действие ${status}`, urgency: status === 'yellow' ? 'medium' : null, scenario: 'S11' },
+    code: { status, action: `Действие ${status}`, urgency: status === 'yellow' ? 'medium' : null, retry_record: false, subscription_limit: false },
     agent: {
       observations: ['Наблюдение'],
       hypotheses: ['Гипотеза'],

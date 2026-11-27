@@ -1,7 +1,7 @@
 import json
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -13,6 +13,7 @@ from app.agent.search import ManualSearch
 from app.config.ticket_template import TicketTemplate
 from app.db.history_import import RecordedCheck
 from app.rules.engine import ScenarioEngine
+from app.rules.result import ScenarioResult
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,9 @@ class ToolContext:
     ticket_template: TicketTemplate
     # Проверка, выбранная механиком в демо-режиме; без неё проверку выдаёт заглушка поста
     manual_check: RecordedCheck | None = None
+    # Решения движка по вызовам run_diagnostics этого обращения: код сценария остаётся у кода,
+    # модель его не видит, а вердикт берёт отсюда
+    decisions: list[ScenarioResult] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

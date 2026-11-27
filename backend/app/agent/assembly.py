@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 
 from app.agent.chat_hook import finalize_chat
@@ -60,6 +61,9 @@ def build_agent(
     async def finalize_button(result: AgentResult) -> AgentResult:
         with tool_context.session_factory() as db:
             facts = load_facts(db, tool_context.session_id, tool_context.card)
+        if tool_context.decisions:
+            # Сбой внешней системы в проверку не сохраняется, поэтому сценарий цикла берём у движка
+            facts = replace(facts, scenario=tool_context.decisions[-1])
         result = await finalize_verdict(result, after, texts, facts, hook)
         return await ensure_draft(result, after, registry, tool_context, texts)
 

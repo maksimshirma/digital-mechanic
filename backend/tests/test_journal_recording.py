@@ -70,7 +70,8 @@ def test_tool_step_keeps_call_and_whole_observation(factory):
     (call,) = step["calls"]
     assert call["name"] == "run_diagnostics"
     assert call["arguments"] == {}
-    assert '"scenario"' in call["observation"]
+    assert '"constraints"' in call["observation"]
+    assert '"scenario"' not in call["observation"]
     assert entries[-1]["outcome"] == "answer"
 
 

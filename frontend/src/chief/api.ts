@@ -45,7 +45,6 @@ export type VehicleCard = {
 export type SessionSummary = {
   session_id: string
   vehicle_id: string
-  scenario: string | null
   urgency: 'high' | 'medium' | 'low' | null
   verdict: { status: 'green' | 'yellow' | 'red' | 'gray'; action: string | null } | null
   ticket: { ticket_id: string; status: string } | null

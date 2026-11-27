@@ -35,8 +35,8 @@ export const card = (scores: ScorePoint[]): VehicleCard => ({
   vehicle: { vehicle_id: 'A001AA77', garage_no: 'Г-101', ...base },
   group: 'normal',
   history: [
-    { kind: 'ticket', at: '2026-10-05T12:00:00+03:00', session_id: 'DS-000003', scenario: null, status: null, ticket_id: 'T-77' },
-    { kind: 'check', at: '2026-10-05T10:00:00+03:00', session_id: 'DS-000003', scenario: 'S11', status: 'anomaly', ticket_id: null },
+    { kind: 'ticket', at: '2026-10-05T12:00:00+03:00', session_id: 'DS-000003', status: null, ticket_id: 'T-77' },
+    { kind: 'check', at: '2026-10-05T10:00:00+03:00', session_id: 'DS-000003', status: 'anomaly', ticket_id: null },
   ],
   scores,
 })
@@ -44,7 +44,6 @@ export const card = (scores: ScorePoint[]): VehicleCard => ({
 export const SUMMARY: SessionSummary = {
   session_id: 'DS-000003',
   vehicle_id: 'A001AA77',
-  scenario: 'S11',
   urgency: 'medium',
   verdict: { status: 'yellow', action: 'проверить насос' },
   ticket: { ticket_id: 'T-77', status: 'sent' },
