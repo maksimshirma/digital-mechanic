@@ -72,7 +72,11 @@ def facts_text(facts: SessionFacts, today: date, texts: dict[str, str]) -> str:
         ml = {key: facts.check.get(key) for key in ML_FIELDS}
         lines.append(f"Последняя валидная проверка: {json.dumps(ml, ensure_ascii=False)}")
     else:
-        lines.append("Валидной проверки в сессии нет.")
+        # Без подсказки модель отвечает «проверки нет» вместо вызова инструмента
+        lines.append(
+            "Валидной проверки в сессии нет: результат проверки получи инструментом "
+            "run_diagnostics."
+        )
     if facts.scenario is not None:
         scenario = facts.scenario.to_dict()
         scenario["action_text"] = texts.get(facts.scenario.action, facts.scenario.action)
