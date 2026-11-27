@@ -12,7 +12,7 @@
         "Сценарий в проверке (БД) вычисляется и сохраняется как раньше",
         "pytest, ruff check и ruff format --check в backend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -26,7 +26,7 @@
         "Событие `done` не меняется: `limit_reached` по-прежнему про лимит шагов агента",
         "pytest, ruff check и ruff format --check в backend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -40,7 +40,7 @@
         "Сценарий в проверке (БД) не затронут",
         "pytest, ruff check и ruff format --check в backend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -54,7 +54,7 @@
         "Тексты для агента (промпты, ошибки инструментов) не тронуты: это слайс 004",
         "pytest, ruff check и ruff format --check в backend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -68,7 +68,7 @@
         "`content` записи в БД до и после чтения журнала не меняется",
         "pytest, ruff check и ruff format --check в backend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -82,7 +82,7 @@
         "Плашка лимита подписки и кнопка повтора записи работают как раньше, но по явным признакам",
         "`npm test`, `npm run lint` и `tsc -b` в frontend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1",
         "T2"
@@ -100,7 +100,7 @@
         "В UI механика и главного механика нет кодов S00–S44 и слова «сценарий»",
         "`npm test`, `npm run lint` и `tsc -b` в frontend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3"
       ]
@@ -115,7 +115,7 @@
         "Смысл правил прежний: ограничения принимаются как факт, черновик не готовится, если проверка не предполагает заявку",
         "pytest, ruff check и ruff format --check в backend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -129,7 +129,7 @@
         "Черновик по-прежнему не готовится, если проверка не предполагает заявку",
         "pytest, ruff check и ruff format --check в backend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -143,7 +143,7 @@
         "В новых записях журнала `constraints` виден как обычный шаг агента, `scenario` нет",
         "pytest, ruff check и ruff format --check в backend/ зелёные"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
