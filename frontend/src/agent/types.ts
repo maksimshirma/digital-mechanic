@@ -10,16 +10,41 @@ export type TicketOffer = {
   draft_ready: boolean
 }
 
+export type VerdictKind = 'normal' | 'anomaly' | 'insufficient' | 'failed'
+
+export type VerdictCode = {
+  kind: VerdictKind
+  status: VerdictStatus
+  headline: string
+  title: string | null
+  // Процент уверенности из ответа ML; у сбоя проверки нет
+  confidence: number | null
+  low_confidence: boolean
+  urgency: string | null
+  retry_record: boolean
+  subscription_limit: boolean
+}
+
+export type NormalFields = { recommendations: string[]; limitations: string[]; sources: Source[] }
+
+export type AnomalyFields = {
+  signs: string[]
+  causes: string[]
+  risks: string[]
+  usage: string[]
+  repair: string[]
+  limitations: string[]
+  sources: Source[]
+}
+
+export type InsufficientFields = { limitations: string[] }
+
+// Поля агента зависят от вида вердикта; у сбоя проверки их нет
+export type VerdictFields = Partial<NormalFields & AnomalyFields & InsufficientFields>
+
 export type Verdict = {
-  code: { status: VerdictStatus; action: string; urgency: string | null; retry_record: boolean; subscription_limit: boolean }
-  agent: {
-    observations: string[]
-    hypotheses: string[]
-    checks: string[]
-    repair: string[]
-    sources: Source[]
-    limitations: string[]
-  }
+  code: VerdictCode
+  agent: VerdictFields
   ticket?: TicketOffer
 }
 

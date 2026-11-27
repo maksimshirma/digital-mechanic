@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 
-from app.agent.chat_hook import finalize_chat
+from app.agent.chat_hook import clean_chat, finalize_chat
 from app.agent.context import build_context, load_facts
 from app.agent.draft_request import ensure_draft
 from app.agent.entry import AgentEntry
@@ -12,6 +12,7 @@ from app.agent.quantities import UnitTable
 from app.agent.tools import ToolContext, build_registry
 from app.agent.verdict import finalize_verdict
 from app.config.agent import AgentConfig
+from app.config.plain_language import PlainLanguageConfig
 from app.db.citations import record_citations
 from app.hooks.alerts import HookAlerts, LoggedAlerts
 from app.hooks.response import ResponseHook
@@ -19,9 +20,24 @@ from app.journal.recorder import Journal
 from app.llm.types import Message
 
 
-def system_prompt(texts: dict[str, str], config: AgentConfig) -> str:
-    """Системный промпт из словаря; язык ответов — из config/agent.yaml."""
-    return texts["agent.system_prompt"].format(language=texts[f"agent.language.{config.language}"])
+def system_prompt(
+    texts: dict[str, str], config: AgentConfig, plain: PlainLanguageConfig | None = None
+) -> str:
+    """Системный промпт из словаря; язык ответов — из config/agent.yaml.
+
+    С `plain` в конец добавляется правило простого языка с терминами и пределами длины.
+    """
+    prompt = texts["agent.system_prompt"].format(
+        language=texts[f"agent.language.{config.language}"]
+    )
+    if plain is None:
+        return prompt
+    rule = texts["agent.plain_language"].format(
+        terms=plain.prompt_text(),
+        max_items=plain.max_items,
+        max_item_length=plain.max_item_length,
+    )
+    return f"{prompt}\n{rule}"
 
 
 def build_agent(
@@ -34,6 +50,7 @@ def build_agent(
     journal: Journal | None = None,
     units: UnitTable | None = None,
     alerts: HookAlerts | None = None,
+    plain: PlainLanguageConfig | None = None,
 ) -> AgentEntry:
     """Агент одной сессии: цикл, инструменты и сборщик контекста за одним входом.
 
@@ -43,7 +60,7 @@ def build_agent(
     # Вызовы LLM после цикла (дозапрос черновика, перегенерации) тоже идут в журнал
     after = JournaledLlm(llm, journal) if journal is not None else llm
     loop = AgentLoop(llm, registry, config.max_steps, texts["agent.step_limit"], journal)
-    prompt = system_prompt(texts, config)
+    prompt = system_prompt(texts, config, plain)
     hook = (
         ResponseHook(
             units, alerts or LoggedAlerts(), _citer(tool_context), texts["hook.insufficient"]
@@ -64,11 +81,13 @@ def build_agent(
         if tool_context.decisions:
             # Сбой внешней системы в проверку не сохраняется, поэтому сценарий цикла берём у движка
             facts = replace(facts, scenario=tool_context.decisions[-1])
-        result = await finalize_verdict(result, after, texts, facts, hook)
+        result = await finalize_verdict(result, after, texts, facts, hook, plain)
         return await ensure_draft(result, after, registry, tool_context, texts)
 
     async def finalize_answer(result: AgentResult) -> AgentResult:
-        return await finalize_chat(result, after, texts, hook) if hook else result
+        return (
+            await finalize_chat(result, after, texts, hook) if hook else clean_chat(result, texts)
+        )
 
     return AgentEntry(
         loop, texts["agent.button_message"], build_messages, finalize_button, finalize_answer

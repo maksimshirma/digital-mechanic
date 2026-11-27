@@ -144,7 +144,7 @@ def test_too_long_is_refused_with_limits_in_message(db, session, change):
 
 def test_every_violation_is_collected(db):
     created = create_session(db, VEHICLE)
-    add_check(db, created, ml(), stored("S14"))
+    add_check(db, created, ml(), stored("S00"))
     draft = save_draft(
         db, created, {**GOOD, "anomaly_type": "F01", "references": [], "urgency": "x"}
     )
@@ -164,3 +164,20 @@ def test_message_comes_from_dictionary(db, session):
     (violation,) = check_ticket(db, session, draft, TICKET_TEMPLATE, TEXTS)
 
     assert violation.message == TEXTS["ticket.violation.not_confirmed"]
+
+
+@pytest.mark.parametrize("scenario", ["S14", "S19", "S20"])
+def test_draft_without_references_passes_when_the_manual_has_no_data(db, scenario):
+    created = create_session(db, VEHICLE)
+    add_check(db, created, ml(), replace(stored(scenario), ticket="offer", urgency="medium"))
+    draft = save_draft(db, created, {**GOOD, "references": [], "spare_parts": []})
+    confirm_draft(db, created)
+    confirm_draft(db, created)
+
+    assert codes(db, created, draft) == []
+
+
+def test_draft_without_references_is_refused_when_the_manual_has_data(db, session):
+    draft = confirmed_draft(db, session, {"references": []})
+
+    assert codes(db, session, draft) == ["reference_not_found"]

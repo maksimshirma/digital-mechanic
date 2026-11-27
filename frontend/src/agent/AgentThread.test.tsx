@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import '../i18n.ts'
 import ru from '../locales/ru.json'
 import { calls, json, mockApi, type Route } from '../test/fetchMock.ts'
-import { sse, verdictReply } from '../test/sse.ts'
+import { sse, verdict, verdictReply } from '../test/sse.ts'
 import { AgentThread } from './AgentThread.tsx'
 import { parseEvent } from './stream.ts'
 import { useAgent, type AgentRequest } from './useAgent.ts'
@@ -47,10 +47,10 @@ test('one SSE block parses into an event', () => {
 })
 
 test.each([
-  ['green', ru.verdict.status.green],
-  ['yellow', ru.verdict.status.yellow],
-  ['gray', ru.verdict.status.gray],
-] as const)('%s verdict gets its own card colour', async (status, label) => {
+  ['green', 'normal', ru.verdict.status.green],
+  ['yellow', 'anomaly', ru.verdict.status.yellow],
+  ['gray', 'failed', ru.verdict.status.gray],
+] as const)('%s verdict of kind %s gets its own card colour', async (status, kind, label) => {
   mockApi(routes(() => verdictReply(status)))
   render(<Harness />)
 
@@ -58,25 +58,83 @@ test.each([
 
   const card = await screen.findByRole('region', { name: ru.verdict.title })
   expect(card.getAttribute('data-status')).toBe(status)
+  expect(card.getAttribute('data-kind')).toBe(kind)
   expect(within(card).getByText(label)).toBeTruthy()
-  expect(within(card).getByText(`Действие ${status}`)).toBeTruthy()
+  expect(within(card).getByText(verdict(status).code.headline)).toBeTruthy()
 })
 
-test('checks and sources are open, other blocks are folded', async () => {
+function titles() {
+  return screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+}
+
+test('anomaly shows every field in the fixed order with no folded blocks', async () => {
   mockApi(routes(() => verdictReply('yellow')))
   render(<Harness />)
 
   go()
 
-  const expanded = (name: string) =>
-    screen.getByRole('button', { name }).getAttribute('aria-expanded')
   await screen.findByRole('region', { name: ru.verdict.title })
-  expect(expanded(ru.verdict.blocks.checks)).toBe('true')
-  expect(expanded(ru.verdict.blocks.sources)).toBe('true')
-  expect(expanded(ru.verdict.blocks.observations)).toBe('false')
-  expect(expanded(ru.verdict.blocks.hypotheses)).toBe('false')
-  expect(expanded(ru.verdict.blocks.repair)).toBe('false')
+  const { fields } = ru.verdict
+  expect(titles()).toEqual([
+    fields.signs,
+    fields.causes,
+    fields.risks,
+    fields.usage,
+    fields.repair,
+    fields.limitations,
+    fields.sources,
+  ])
+  expect(screen.queryAllByRole('button')).toHaveLength(1) // только «go»: раскрываемых блоков нет
+  expect(screen.getByText('Проверить форсунки')).toBeTruthy()
+  expect(screen.getByText('Уверенность: 73%')).toBeTruthy()
   expect(screen.getByText('Срочность: средняя')).toBeTruthy()
+  expect(screen.queryByText(ru.verdict.lowConfidence)).toBeNull()
+})
+
+test('normal shows recommendations and limitations, empty field says there is no data', async () => {
+  mockApi(routes(() => verdictReply('green')))
+  render(<Harness />)
+
+  go()
+
+  await screen.findByRole('region', { name: ru.verdict.title })
+  expect(titles()).toEqual([ru.verdict.fields.recommendations, ru.verdict.fields.limitations])
+  expect(screen.getByText('данных недостаточно')).toBeTruthy()
+})
+
+test('insufficient shows the defect recommendation and limitations', async () => {
+  const reply = verdictReply('gray', { code: { ...verdict('gray').code, kind: 'insufficient', retry_record: false } })
+  mockApi(routes(() => reply))
+  render(<Harness />)
+
+  go()
+
+  await screen.findByRole('region', { name: ru.verdict.title })
+  expect(titles()).toEqual([ru.verdict.fields.recommendation, ru.verdict.fields.limitations])
+  expect(screen.getByText(ru.verdict.defectRecommendation)).toBeTruthy()
+  expect(screen.getByText('Причину определить нельзя')).toBeTruthy()
+})
+
+test('failed verdict has no fields at all', async () => {
+  mockApi(routes(() => verdictReply('gray')))
+  render(<Harness />)
+
+  go()
+
+  await screen.findByRole('region', { name: ru.verdict.title })
+  expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0)
+  expect(screen.queryByText(/Уверенность/)).toBeNull()
+})
+
+test('low confidence adds a phrase right under the percent', async () => {
+  const base = verdict('yellow')
+  mockApi(routes(() => verdictReply('yellow', { code: { ...base.code, confidence: 41, low_confidence: true } })))
+  render(<Harness />)
+
+  go()
+
+  expect(await screen.findByText('Уверенность: 41%')).toBeTruthy()
+  expect(screen.getByText(ru.verdict.lowConfidence)).toBeTruthy()
 })
 
 test('source link opens the PDF on its page in a new tab', async () => {

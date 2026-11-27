@@ -12,6 +12,7 @@ from app.db.bootstrap import prepare_database
 from app.db.models import Draft
 from app.llm.client import LlmUnavailable
 from tests.agent_fixtures import (
+    NORMAL_JSON,
     VERDICT_JSON,
     FakeSearch,
     ScriptedLlm,
@@ -129,7 +130,7 @@ def test_scenario_without_ticket_does_not_request_a_draft(factory):
     normal = ok(
         status="normal", anomaly_type=None, anomaly_title=None, anomaly_score=0.05, confidence=0.81
     )
-    llm = ScriptedLlm(*button_script())
+    llm = ScriptedLlm(*button_script(NORMAL_JSON))
 
     result = run_button(factory, llm, ml_outcome=normal)
 
@@ -165,7 +166,7 @@ def test_s13_offer_carries_warning_text_and_checks_from_verdict(factory):
 
     assert "scenario" not in verdict["code"]
     assert verdict["ticket"]["warning"] == TEXTS["scenario.S13.ticket_warning"]
-    assert verdict["ticket"]["checks"] == verdict["agent"]["checks"] == ["Проверить форсунки"]
+    assert verdict["ticket"]["checks"] == verdict["agent"]["repair"] == ["Проверить форсунки"]
     assert verdict["ticket"]["offer"] is True
 
 
@@ -177,3 +178,50 @@ def test_service_failure_verdict_offers_no_ticket(factory):
     ticket = run_button(factory, llm, ml_outcome=failure()).verdict["ticket"]
 
     assert ticket["offer"] is False and ticket["draft_ready"] is False
+
+
+def stored_draft(factory) -> dict:
+    with factory() as db:
+        return db.scalar(select(Draft)).fields
+
+
+@pytest.mark.parametrize(
+    ("changes", "scenario"),
+    [
+        ({"confidence": 0.3, "anomaly_score": 0.9}, "S14"),
+        ({"anomaly_type": "F12", "anomaly_title": "Зажигание"}, "S19"),
+    ],
+)
+def test_insufficient_verdict_gets_a_draft_made_by_the_code(factory, changes, scenario):
+    llm = ScriptedLlm(*button_script('{"limitations": ["Причину определить нельзя"]}'))
+
+    result = run_button(factory, llm, ml_outcome=ok(**changes))
+
+    assert result.verdict["code"]["kind"] == "insufficient"
+    assert result.verdict["ticket"]["offer"] is True and result.verdict["ticket"]["draft_ready"]
+    assert len(llm.requests) == 3  # дозапроса черновика у модели нет
+    draft = stored_draft(factory)
+    assert draft["operations"] == [TEXTS["ticket.defect_operation"]]
+    assert draft["references"] == [] and draft["spare_parts"] == []
+    assert draft["urgency"] == "medium"
+    assert draft["conclusion"].startswith(TEXTS["ticket.insufficient_conclusion"])
+    assert "S1" not in draft["conclusion"] and scenario not in draft["conclusion"]
+
+
+def test_draft_conclusion_names_the_fault_when_ml_gave_a_title(factory):
+    llm = ScriptedLlm(*button_script('{"limitations": []}'))
+
+    run_button(factory, llm, ml_outcome=ok(confidence=0.3, anomaly_title="Форсунки"))
+
+    assert stored_draft(factory)["conclusion"].endswith(
+        "Неисправность по данным проверки: Форсунки."
+    )
+
+
+def test_failed_check_offers_no_ticket_and_no_draft(factory):
+    llm = ScriptedLlm(*button_script("{}"))
+
+    result = run_button(factory, llm, ml_outcome=ok(status="check_failed"))
+
+    assert result.verdict["code"]["kind"] == "failed"
+    assert result.verdict["ticket"]["offer"] is False and drafts(factory) == 0

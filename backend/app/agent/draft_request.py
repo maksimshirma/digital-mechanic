@@ -2,8 +2,14 @@ import logging
 from dataclasses import replace
 
 from app.agent.context import load_facts
+from app.agent.kind import INSUFFICIENT_SCENARIOS
 from app.agent.loop import AgentResult, Llm
+from app.agent.plain import clean_codes
 from app.agent.tools import ToolContext, ToolRegistry
+from app.db.checks import last_ticketable_check
+from app.db.models import DiagnosticSession
+from app.db.sessions import SessionClosedError
+from app.db.tickets import NoValidCheckError, save_draft
 from app.llm.client import LlmUnavailable
 from app.rules.result import ScenarioResult
 
@@ -28,9 +34,15 @@ async def ensure_draft(
     facts = _facts(context)
     if result.verdict is None:
         return result
-    offer = facts.scenario is not None and facts.scenario.ticket != "none"
+    # Сценарий цикла: проверка S19 валидной не считается, из БД сценарий не читается
+    scenario = context.decisions[-1] if context.decisions else facts.scenario
+    offer = scenario is not None and scenario.ticket != "none"
     usages = list(result.usages)
-    if offer and facts.draft is None:
+    if offer and facts.draft is None and scenario.scenario in INSUFFICIENT_SCENARIOS:
+        # Руководство ничего не дало: заявку на дефектовку собирает код, модель не нужна
+        insufficient_draft(context, scenario, texts)
+        facts = _facts(context)
+    elif offer and facts.draft is None:
         request = [*result.conversation, {"role": "user", "content": texts["agent.draft_request"]}]
         schemas = [s for s in registry.schemas() if s["function"]["name"] == DRAFT_TOOL]
         try:
@@ -45,7 +57,7 @@ async def ensure_draft(
                     await registry.execute(DRAFT_TOOL, function.get("arguments"))
                     break
             facts = _facts(context)
-    block = ticket_block(facts.scenario, result.verdict, texts, offer and facts.draft is not None)
+    block = ticket_block(scenario, result.verdict, texts, offer and facts.draft is not None)
     return replace(result, usages=usages, verdict={**result.verdict, "ticket": block})
 
 
@@ -54,7 +66,8 @@ def ticket_block(
 ) -> dict:
     """Предложение заявки в вердикте: считает код, фразы и предупреждение — из словаря.
 
-    `checks` — проверки из блока агента; нужны там, где заявку предлагают с предупреждением.
+    `checks` — проверки и действия по ремонту из полей агента; нужны там, где заявку предлагают
+    с предупреждением.
     """
     if scenario is None or scenario.ticket == "none":
         return {"offer": False, "warning": None, "checks": [], "draft_ready": False}
@@ -63,7 +76,7 @@ def ticket_block(
         "offer": True,
         "message": texts["ticket.offer"],
         "warning": warning,
-        "checks": list(verdict["agent"]["checks"]) if warning else [],
+        "checks": list(verdict["agent"].get("repair", [])) if warning else [],
         "draft_ready": draft_ready,
     }
 
@@ -71,3 +84,41 @@ def ticket_block(
 def _facts(context: ToolContext):
     with context.session_factory() as db:
         return load_facts(db, context.session_id, context.card)
+
+
+def insufficient_draft(
+    context: ToolContext, scenario: ScenarioResult, texts: dict[str, str]
+) -> None:
+    """Черновик при «данных недостаточно»: диагноз и работа заданы кодом, ссылок и запчастей нет.
+
+    Приоритет — срочность сценария (механик правит). К названию неисправности из ML
+    добавляется только то, что есть в ответе.
+    """
+    with context.session_factory() as db:
+        session = db.get(DiagnosticSession, context.session_id)
+        check = last_ticketable_check(db, session)
+        if check is None:
+            return
+        ml = check.ml_response
+        title = ml.get("anomaly_title") or texts.get(f"fault.{ml.get('anomaly_type')}")
+        conclusion = texts["ticket.insufficient_conclusion"]
+        if title:
+            conclusion += " " + texts["ticket.insufficient_title"].format(
+                title=clean_codes(title, texts)
+            )
+        fields = context.ticket_template.ordered(
+            {
+                "vehicle_id": session.vehicle_id,
+                "session_id": check.ml_session_id,
+                "anomaly_type": ml.get("anomaly_type"),
+                "urgency": scenario.urgency,
+                "conclusion": conclusion,
+                "operations": [texts["ticket.defect_operation"]],
+                "spare_parts": [],
+                "references": [],
+            }
+        )
+        try:
+            save_draft(db, session, fields)
+        except (NoValidCheckError, SessionClosedError):
+            logger.warning("черновик при нехватке данных не сохранён")

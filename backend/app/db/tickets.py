@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.base import utcnow
-from app.db.checks import last_valid_check
+from app.db.checks import last_ticketable_check
 from app.db.models import DiagnosticSession, Draft, EndReason, Ticket
 from app.db.sessions import complete_session, require_active
 
@@ -29,7 +29,7 @@ def save_draft(db: Session, session: DiagnosticSession, fields: dict) -> Draft:
     Обновление (пересборка моделью) заменяет поля целиком и сбрасывает оба подтверждения.
     """
     require_active(session)
-    check = last_valid_check(db, session)
+    check = last_ticketable_check(db, session)
     if check is None:
         raise NoValidCheckError(session)
     draft = get_draft(db, session)
@@ -100,7 +100,7 @@ def save_ticket(db: Session, session: DiagnosticSession, ticket_id: str, body: d
     отклоняется, потому что сессия уже завершена.
     """
     require_active(session)
-    check = last_valid_check(db, session)
+    check = last_ticketable_check(db, session)
     if check is None:
         raise NoValidCheckError(session)
     anomaly_type = body.get("anomaly_type")

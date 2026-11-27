@@ -76,6 +76,7 @@ def build_session_agent(state, session_db_id: int, card, manual_check=None):
         config=state.agent_config,
         journal=journal,
         units=getattr(state, "unit_table", None),
+        plain=getattr(state, "plain_language", None),
         alerts=JournalAlerts(journal),
     )
 

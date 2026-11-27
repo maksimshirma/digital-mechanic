@@ -53,7 +53,7 @@ def test_diagnostics_returns_scenario_and_saves_the_check(factory):
     assert "scenario" not in data and "S11" not in observation.text
     assert data["constraints"]["ticket"] == "offer"
     assert data["constraints"]["action_text"].startswith("Отклонение")
-    assert set(data["constraints"]) == {"action_text", "ticket", "urgency"}
+    assert set(data["constraints"]) == {"kind", "action_text", "ticket", "urgency"}
     assert context.decisions[-1].scenario == "S11"  # пример контракта: score 0.76, conf 0.73
     assert data["ml"]["anomaly_type"] == "F08"
     assert count(factory, Check) == 1
@@ -229,3 +229,14 @@ def test_unexpected_exception_becomes_error_text(factory):
 
     assert observation.is_error
     assert "Не повторять тот же вызов" in parse(observation.text)["hint"]
+
+
+@pytest.mark.parametrize("changes", [{"status": "normal"}, {"status": "check_failed"}])
+def test_draft_is_refused_for_normal_and_failed_checks(factory, changes):
+    context = make_context(factory, ml_outcome=ok(**changes))
+    registry = build_registry(context)
+    call(registry, "run_diagnostics")
+
+    observation = call(registry, "prepare_ticket_draft", {"conclusion": "x", "operations": ["y"]})
+
+    assert observation.is_error and count(factory, Draft) == 0

@@ -57,7 +57,7 @@ test('the verdict is read aloud: conclusion, urgency and steps, no sources, and 
 
   fireEvent.click(screen.getByRole('button', { name: ru.readAloud.start }))
   expect(spoken).toHaveLength(1)
-  expect(spoken[0].text).toBe('Действие yellow. Срочность: средняя. 1. Проверить форсунки.')
+  expect(spoken[0].text).toBe('Выявлено отклонение в работе двигателя: Форсунки. Срочность: средняя. 1. Проверить форсунки.')
   expect(spoken[0].text).not.toContain('ЯМЗ')
   expect(spoken[0].lang).toBe('ru-RU')
 

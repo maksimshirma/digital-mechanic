@@ -11,6 +11,8 @@ Pair = tuple[str, int]
 
 # «стр. 12», «страница 12»: после названия документа в ответе чата
 PAGE_MENTION = re.compile(r"(?:стр\.?|страниц[аеуы]?)\s*(\d+)", re.IGNORECASE)
+# Ответ «в базе нет информации» ссылки не требует
+NO_DATA = re.compile(r"недостаточно|нет информации|нет данных", re.IGNORECASE)
 # Название документа должно стоять не дальше этого числа символов перед «стр. N»
 TITLE_REACH = 120
 
@@ -57,10 +59,12 @@ class ChatCheck:
     cited: set[Pair]
     bad_references: list[str]
     bad_numbers: list[Quantity]
+    # Поиск вернул фрагменты, а ответ не сослался ни на один и не сказал «нет информации»
+    missing_reference: bool = False
 
     @property
     def ok(self) -> bool:
-        return not self.bad_references and not self.bad_numbers
+        return not self.bad_references and not self.bad_numbers and not self.missing_reference
 
     def problem(self) -> str:
         parts = []
@@ -71,11 +75,15 @@ class ChatCheck:
                 "числа нет в процитированных фрагментах: "
                 + ", ".join(str(q) for q in self.bad_numbers)
             )
+        if self.missing_reference:
+            parts.append("ответ с фактом из руководства без ссылки «документ, стр. N»")
         return "; ".join(parts)
 
 
 def check_chat_answer(text: str, fragments: list[Fragment], table: UnitTable) -> ChatCheck:
     """Ссылки «документ, стр. N» ответа сверяются с выдачей шага, числа — с цитатами.
+
+    Ответ при найденных фрагментах без единой ссылки — нарушение, кроме «нет информации».
 
     Ссылка проверена, если не дальше TITLE_REACH символов перед «стр. N» стоит название
     документа из выдачи и пара «документ + страница» в выдаче есть.
@@ -94,7 +102,8 @@ def check_chat_answer(text: str, fragments: list[Fragment], table: UnitTable) ->
         else:
             bad.append(mention.group(0))
     bad_numbers = table.missing(text, cited_text(fragments, cited))
-    return ChatCheck(cited, bad, bad_numbers)
+    missing = bool(fragments) and not cited and not NO_DATA.search(text)
+    return ChatCheck(cited, bad, bad_numbers, missing)
 
 
 @dataclass(frozen=True)

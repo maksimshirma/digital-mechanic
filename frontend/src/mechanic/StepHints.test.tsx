@@ -77,13 +77,13 @@ test('a verdict without a ticket offer has the finish button as the main one', a
   mockApi(flowRoutes([{ method: 'POST', path: STREAM, reply: () => verdictReply('green') }]))
   render(<MechanicApp onLogout={() => {}} />)
   await reachVerdict()
-  expectStep(ru.hint.result, ru.finish.button)
+  expectStep(ru.hint.result, ru.verdict.finish)
 })
 
 test('check_failed makes record again the main button', async () => {
   const failed = () =>
     verdictReply('gray', {
-      code: { status: 'gray', action: 'Повторите запись', urgency: null, retry_record: true, subscription_limit: false },
+      code: { ...verdict('gray').code, headline: 'Повторите запись' },
     })
   mockApi(flowRoutes([{ method: 'POST', path: STREAM, reply: failed }]))
   render(<MechanicApp onLogout={() => {}} />)

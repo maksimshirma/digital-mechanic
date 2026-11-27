@@ -5,6 +5,7 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.adapters.vehicles import VehicleCard
+from app.agent.kind import verdict_kind
 from app.db.checks import last_valid_check, stored_result
 from app.db.models import DiagnosticSession
 from app.db.tickets import get_draft
@@ -55,9 +56,15 @@ def reference_text(texts: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
-def constraints_of(result: ScenarioResult, texts: dict[str, str]) -> dict:
-    """Ограничения проверки для модели: действие, режим заявки, срочность. Без кода сценария."""
+def constraints_of(
+    result: ScenarioResult, texts: dict[str, str], ml_status: str | None = None
+) -> dict:
+    """Ограничения проверки для модели: вид вердикта, действие, режим заявки, срочность.
+
+    Без кода сценария.
+    """
     return {
+        "kind": verdict_kind(result.scenario, ml_status),
         "action_text": texts.get(result.action, result.action),
         "ticket": result.ticket,
         "urgency": result.urgency,
@@ -84,7 +91,14 @@ def facts_text(facts: SessionFacts, today: date, texts: dict[str, str]) -> str:
     if facts.scenario is not None:
         lines.append(
             "Ограничения проверки (определены кодом, менять их нельзя): "
-            + json.dumps({"constraints": constraints_of(facts.scenario, texts)}, ensure_ascii=False)
+            + json.dumps(
+                {
+                    "constraints": constraints_of(
+                        facts.scenario, texts, (facts.check or {}).get("status")
+                    )
+                },
+                ensure_ascii=False,
+            )
         )
     if facts.draft is not None:
         lines.append(f"Черновик заявки: {json.dumps(facts.draft, ensure_ascii=False)}")

@@ -4,11 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { ServiceError } from '../shell/ServiceError.tsx'
 import { completeSession } from './api.ts'
 
-// main — главная кнопка шага (крупная), иначе текстовая кнопка в шапке
-type Props = { sessionId: string; onFinished: () => void; main?: boolean }
+// main — главная кнопка шага (крупная), иначе текстовая кнопка в шапке; label — свой текст кнопки:
+// без main она тогда крупная с рамкой, в теле шага
+type Props = { sessionId: string; onFinished: () => void; main?: boolean; label?: string }
 
 // «Завершить» без заявки: сессию не вернуть, поэтому с подтверждением
-export function FinishButton({ sessionId, onFinished, main }: Props) {
+export function FinishButton({ sessionId, onFinished, main, label }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -31,10 +32,14 @@ export function FinishButton({ sessionId, onFinished, main }: Props) {
   return (
     <>
       <Button
-        {...(main ? { variant: 'contained', size: 'large' } : { color: 'inherit' })}
+        {...(main
+          ? { variant: 'contained', size: 'large' }
+          : label
+            ? { variant: 'outlined', size: 'large' }
+            : { color: 'inherit' })}
         onClick={() => setOpen(true)}
       >
-        {t('finish.button')}
+        {label ?? t('finish.button')}
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)}>
         <DialogTitle>{t('finish.title')}</DialogTitle>

@@ -118,14 +118,18 @@ function SessionSteps({ step, go }: SessionProps) {
   }
   if (step.name === 'result') {
     const last = [...agent.messages].reverse().find((message) => message.verdict)
-    const failed = !agent.running && last?.verdict && last.verdict.code.retry_record
+    const kind = agent.running ? undefined : last?.verdict?.code.kind
+    const failed = !agent.running && last?.verdict && (last.verdict.code.kind === 'failed' || last.verdict.code.retry_record)
+    // Нормой и отклонением просмотр заканчивается: проверка уже сохранена, возврат к выбору ТС
+    const canFinish = kind === 'normal' || kind === 'anomaly'
     // Предложение заявки: из вердикта или из ответа на пересборку черновика
     const offer = [...agent.messages].reverse().find((message) => message.ticket)?.ticket
+    const offered = Boolean(offer?.offer) && !agent.running
     return (
       <Stack spacing={2}>
         <StepHint>{t('hint.result')}</StepHint>
         <AgentThread agent={agent} speaker={speaker} />
-        {offer?.offer && !agent.running && (
+        {offered && offer && (
           <TicketOffer
             offer={offer}
             sessionId={diagnosis.sessionId}
@@ -141,7 +145,15 @@ function SessionSteps({ step, go }: SessionProps) {
           onSend={(text, images) => void agent.send({ kind: 'chat', text, images })}
           recognizer={recognizer}
         />
-        {!failed && !(offer?.offer && !agent.running) && (
+        {canFinish && (
+          <FinishButton
+            main={!offered}
+            label={t('verdict.finish')}
+            sessionId={diagnosis.sessionId}
+            onFinished={() => go({ name: 'vehicle', notice: t('verdict.saved') })}
+          />
+        )}
+        {!failed && !offered && !canFinish && (
           <FinishButton main sessionId={diagnosis.sessionId} onFinished={() => go({ name: 'vehicle' })} />
         )}
         {failed && (

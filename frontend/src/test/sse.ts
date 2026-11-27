@@ -5,23 +5,57 @@ export function sse(...events: [string, unknown][]): Response {
   return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
 }
 
-export function verdict(status: Verdict['code']['status'], changes: Partial<Verdict['agent']> = {}): Verdict {
+const KINDS: Record<Verdict['code']['status'], Verdict['code']['kind']> = {
+  green: 'normal',
+  yellow: 'anomaly',
+  red: 'anomaly',
+  gray: 'failed',
+}
+
+const FIELDS: Record<Verdict['code']['kind'], Verdict['agent']> = {
+  normal: { recommendations: ['Эксплуатация разрешена'], limitations: ['данных недостаточно'], sources: [] },
+  anomaly: {
+    signs: ['Жёсткая работа'],
+    causes: ['Топливоподача'],
+    risks: ['Износ'],
+    usage: ['Ехать можно'],
+    repair: ['Проверить форсунки'],
+    limitations: ['данных недостаточно'],
+    sources: [{ document: 'ЯМЗ-236М2 РЭ', page: 12 }],
+  },
+  insufficient: { limitations: ['Причину определить нельзя'] },
+  failed: {},
+}
+
+const HEADLINES: Record<Verdict['code']['kind'], string> = {
+  normal: 'Значимых отклонений не обнаружено.',
+  anomaly: 'Выявлено отклонение в работе двигателя: Форсунки.',
+  insufficient: 'Данных недостаточно для вывода.',
+  failed: 'Проверка не удалась, заключение не формируется. Повторите запись.',
+}
+
+export function verdict(status: Verdict['code']['status'], changes: Partial<Verdict> = {}): Verdict {
+  const kind = changes.code?.kind ?? KINDS[status]
   return {
-    code: { status, action: `Действие ${status}`, urgency: status === 'yellow' ? 'medium' : null, retry_record: false, subscription_limit: false },
-    agent: {
-      observations: ['Наблюдение'],
-      hypotheses: ['Гипотеза'],
-      checks: ['Проверить форсунки'],
-      repair: ['Заменить'],
-      sources: [{ document: 'ЯМЗ-236М2 РЭ', page: 12 }],
-      limitations: [],
-      ...changes,
+    code: {
+      kind,
+      status,
+      headline: HEADLINES[kind],
+      title: kind === 'anomaly' ? 'Форсунки' : null,
+      confidence: kind === 'failed' ? null : 73,
+      low_confidence: false,
+      urgency: kind === 'anomaly' ? 'medium' : null,
+      retry_record: kind === 'failed',
+      subscription_limit: false,
+      ...changes.code,
     },
+    agent: changes.agent ?? FIELDS[kind],
+    ...(changes.ticket ? { ticket: changes.ticket } : {}),
   }
 }
 
 export function verdictReply(status: Verdict['code']['status'], extra: Partial<Verdict> = {}): Response {
-  const v = { ...verdict(status), ...extra }
+  const v = verdict(status, extra)
   return sse(
     ['status', { step: 1 }],
     ['status', { tool: 'run_diagnostics' }],

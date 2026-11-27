@@ -176,13 +176,20 @@ def calls(*tool_calls: dict) -> dict:
 
 VERDICT_JSON = json.dumps(
     {
-        "observations": ["Жёсткая работа"],
-        "hypotheses": ["Топливоподача"],
-        "checks": ["Проверить форсунки"],
-        "repair": ["Дефектовка"],
+        "signs": ["Жёсткая работа"],
+        "causes": ["Топливоподача"],
+        "risks": ["Износ"],
+        "usage": ["Ехать можно"],
+        "repair": ["Проверить форсунки"],
         "sources": [{"document": "ЯМЗ-236М2", "page": 12}],
         "limitations": [],
     },
+    ensure_ascii=False,
+)
+
+
+NORMAL_JSON = json.dumps(
+    {"recommendations": ["Эксплуатация разрешена"], "limitations": [], "sources": []},
     ensure_ascii=False,
 )
 

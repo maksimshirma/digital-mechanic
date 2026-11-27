@@ -4,7 +4,7 @@ import type { Vehicle } from '../api/types.ts'
 import '../i18n.ts'
 import ru from '../locales/ru.json'
 import { calls, json, mockApi, type Route } from '../test/fetchMock.ts'
-import { verdictReply } from '../test/sse.ts'
+import { verdict, verdictReply } from '../test/sse.ts'
 import { MechanicApp } from './MechanicApp.tsx'
 import { RECORDING_SECONDS } from './setup.ts'
 
@@ -180,7 +180,7 @@ test('recording lasts five seconds and cannot be stopped, then analysis opens th
 test('check_failed shows no diagnosis and records again in the same session', async () => {
   const failed = () =>
     verdictReply('gray', {
-      code: { status: 'gray', action: 'Повторите запись', urgency: null, retry_record: true, subscription_limit: false },
+      code: { ...verdict('gray').code, headline: 'Повторите запись' },
     })
   const mock = mockApi(routes(failed))
   render(<MechanicApp onLogout={() => {}} />)
@@ -239,7 +239,7 @@ test('every recording start asks for the reminder first and cancel starts nothin
 test('the reminder is shown again before a repeated recording', async () => {
   const failed = () =>
     verdictReply('gray', {
-      code: { status: 'gray', action: 'Повторите запись', urgency: null, retry_record: true, subscription_limit: false },
+      code: { ...verdict('gray').code, headline: 'Повторите запись' },
     })
   mockApi(routes(failed))
   render(<MechanicApp onLogout={() => {}} />)
