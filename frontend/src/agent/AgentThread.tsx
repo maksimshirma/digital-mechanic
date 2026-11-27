@@ -2,10 +2,12 @@ import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '
 import { useTranslation } from 'react-i18next'
 import { ServiceError } from '../shell/ServiceError.tsx'
 import { useDocumentIds } from './documents.ts'
+import type { Speaker } from '../voice/speaker.ts'
+import { ReadAloudButton } from './ReadAloudButton.tsx'
 import type { Agent, ChatMessage } from './useAgent.ts'
 import { VerdictCard } from './VerdictCard.tsx'
 
-type Props = { agent: Agent }
+type Props = { agent: Agent; speaker?: Speaker | null }
 
 function StatusLine({ agent }: Props) {
   const { t } = useTranslation()
@@ -21,7 +23,7 @@ function StatusLine({ agent }: Props) {
   )
 }
 
-function Bubble({ message }: { message: ChatMessage }) {
+function Bubble({ message, speaker, canRead }: { message: ChatMessage; speaker: Speaker | null; canRead: boolean }) {
   const mine = message.role === 'user'
   return (
     <Paper
@@ -43,12 +45,17 @@ function Bubble({ message }: { message: ChatMessage }) {
         </Stack>
       )}
       <Typography sx={{ whiteSpace: 'pre-wrap' }}>{message.text}</Typography>
+      {!mine && canRead && message.text && (
+        <Box sx={{ mt: 1 }}>
+          <ReadAloudButton speaker={speaker} text={message.text} />
+        </Box>
+      )}
     </Paper>
   )
 }
 
 // Вердикт крупной карточкой, ниже — разговор; последний вердикт всегда вверху
-export function AgentThread({ agent }: Props) {
+export function AgentThread({ agent, speaker = null }: Props) {
   const { t } = useTranslation()
   const documentIds = useDocumentIds()
   const verdictMessage = [...agent.messages].reverse().find((message) => message.verdict)
@@ -56,9 +63,10 @@ export function AgentThread({ agent }: Props) {
 
   return (
     <Stack spacing={2}>
-      {verdictMessage?.verdict && <VerdictCard verdict={verdictMessage.verdict} documentIds={documentIds} />}
-      {thread.map((message) => (
-        <Bubble key={message.id} message={message} />
+      {verdictMessage?.verdict && <VerdictCard verdict={verdictMessage.verdict} documentIds={documentIds} speaker={speaker} />}
+      {thread.map((message, index) => (
+        // Ответ читается после окончания потока: пока идёт запрос, последний ответ ещё может дополняться
+        <Bubble key={message.id} message={message} speaker={speaker} canRead={!agent.running || index < thread.length - 1} />
       ))}
       {agent.running && <StatusLine agent={agent} />}
       {agent.failure &&

@@ -54,7 +54,7 @@ export function TicketOffer({ offer, sessionId, busy, onConfirmed, onRebuild }: 
       ) : (
         <>
           <Alert severity="warning">{t('ticket.notReady')}</Alert>
-          <Button variant="outlined" size="large" disabled={busy} onClick={onRebuild}>
+          <Button variant="contained" size="large" disabled={busy} onClick={onRebuild}>
             {t('ticket.rebuild')}
           </Button>
         </>

@@ -17,8 +17,8 @@ type Props = {
   title: string
   onBack?: () => void
   onLogout: () => void
-  // Дополнительные пункты меню (переключатель демо)
-  menuExtra?: ReactNode
+  // Дополнительные пункты меню (переключатель демо, «Как пользоваться»); функция получает закрытие меню
+  menuExtra?: ReactNode | ((closeMenu: () => void) => ReactNode)
   // Действие в шапке шага (например, «Завершить»)
   action?: ReactNode
   // Общие состояния над содержимым шага: нет связи, лимит
@@ -63,7 +63,7 @@ export function AppShell({
             <MenuIcon />
           </IconButton>
           <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
-            {menuExtra}
+            {typeof menuExtra === 'function' ? menuExtra(() => setAnchor(null)) : menuExtra}
             <MenuItem
               onClick={() => {
                 setAnchor(null)

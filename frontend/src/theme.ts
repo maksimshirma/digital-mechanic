@@ -1,11 +1,11 @@
 import { createTheme } from '@mui/material/styles'
 
-// Только светлая тема: читается на улице и в цеху
+// Только светлая тема, но приглушённая: днём читается на улице, в тёмном цеху не слепит
 export const theme = createTheme({
   palette: {
     mode: 'light',
     primary: { main: '#1f3a5f' },
-    background: { default: '#f5f7fa', paper: '#ffffff' },
+    background: { default: '#ebe8e1', paper: '#f6f4ef' },
   },
   shape: { borderRadius: 10 },
   typography: {

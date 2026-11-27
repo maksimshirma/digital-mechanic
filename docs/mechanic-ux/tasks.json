@@ -11,7 +11,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -28,7 +28,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
@@ -46,7 +46,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -61,7 +61,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3"
       ]
@@ -78,7 +78,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2",
         "T3"
@@ -98,7 +98,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -112,7 +112,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T6"
       ]
@@ -129,7 +129,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -145,7 +145,7 @@
         "Тесты vitest + Testing Library покрывают критерии задачи",
         "npm test, npm run lint и npm run build проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T8"
       ]

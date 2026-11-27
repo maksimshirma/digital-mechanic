@@ -6,6 +6,7 @@ import type { HistoryEntry } from '../api/types.ts'
 import { ServiceError } from '../shell/ServiceError.tsx'
 import { fetchHistory, vehicleTitle } from './api.ts'
 import type { Diagnosis } from './flow.ts'
+import { StepHint } from './StepHint.tsx'
 import { useLoad } from './useLoad.ts'
 
 type Props = { diagnosis: Diagnosis; onStart: () => void; demoActions?: ReactNode }
@@ -24,6 +25,7 @@ export function CardStep({ diagnosis, onStart, demoActions }: Props) {
 
   return (
     <Stack spacing={2}>
+      <StepHint>{t('hint.card')}</StepHint>
       <Card>
         <CardContent>
           <Typography variant="h5" component="p">

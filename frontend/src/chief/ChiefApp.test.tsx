@@ -90,3 +90,13 @@ test('a failed usage load shows an error with retry', async () => {
 
   expect(await screen.findByText(PLATE)).toBeTruthy()
 })
+
+test('the chief mechanic gets no onboarding tour', async () => {
+  localStorage.removeItem('dm.tourSeen')
+  mockApi([usageRoute(), fleetRoute])
+
+  render(<ChiefApp onLogout={() => {}} />)
+
+  expect(await screen.findByRole('tab', { name: ru.chief.sections.fleet })).toBeTruthy()
+  expect(screen.queryByText(ru.tour.screens.vehicle)).toBeNull()
+})

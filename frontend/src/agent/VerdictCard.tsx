@@ -12,8 +12,11 @@ import {
   Typography,
 } from '@mui/material'
 import { useTranslation } from 'react-i18next'
+import type { Speaker } from '../voice/speaker.ts'
+import { ReadAloudButton } from './ReadAloudButton.tsx'
 import { Sources } from './Sources.tsx'
 import type { Verdict, VerdictStatus } from './types.ts'
+import { verdictSpeech } from './verdictSpeech.ts'
 
 const COLORS: Record<VerdictStatus, string> = {
   green: 'success.main',
@@ -34,9 +37,9 @@ const BLOCKS: { name: Block; open: boolean }[] = [
   { name: 'limitations', open: false },
 ]
 
-type Props = { verdict: Verdict; documentIds: Map<string, string> }
+type Props = { verdict: Verdict; documentIds: Map<string, string>; speaker?: Speaker | null }
 
-export function VerdictCard({ verdict, documentIds }: Props) {
+export function VerdictCard({ verdict, documentIds, speaker = null }: Props) {
   const { t } = useTranslation()
   const { code, agent } = verdict
 
@@ -60,6 +63,7 @@ export function VerdictCard({ verdict, documentIds }: Props) {
           )}
         </CardContent>
       </Card>
+      <ReadAloudButton speaker={speaker} text={verdictSpeech(verdict, t)} />
       <Box>
         {BLOCKS.filter(({ name }) => (name === 'sources' ? agent.sources.length : agent[name].length) > 0).map(
           ({ name, open }) => (
