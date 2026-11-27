@@ -191,3 +191,24 @@ def test_history_accepts_only_user_and_assistant_text(api):
     body = {"kind": "chat", "text": "q", "history": [{"role": "tool", "content": "x"}]}
 
     assert client.post(f"/api/sessions/{session_id}/agent/stream", json=body).status_code == 422
+
+
+def test_chat_without_vehicle_says_choose_vehicle_and_calls_nothing(api):
+    client, state, factory, session_id = api
+    state.llm = ScriptedLlm(say("x"))
+    state.manual_search = FakeSearch()
+    state.adapters = make_adapters()
+    state.adapters.registry.card = lambda vehicle_id: None
+
+    response = client.post(
+        f"/api/sessions/{session_id}/agent/stream", json={"kind": "chat", "text": "Что проверить?"}
+    )
+
+    assert response.status_code == 200
+    assert events(response) == [
+        ("text", {"text": TEXTS["agent.choose_vehicle"]}),
+        ("done", {"steps": 0, "limit_reached": False}),
+    ]
+    assert TEXTS["agent.choose_vehicle"] == "Выберите ТС."
+    assert state.llm.requests == [] and state.manual_search.queries == []
+    assert state.adapters.ml.calls == 0

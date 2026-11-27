@@ -1,2 +1,6 @@
 # Поиск по руководствам. Смена модели эмбеддингов требует пересборки индекса (data/index/).
 embedding_model: intfloat/multilingual-e5-base
+# Порог близости (косинус вектора) и число фрагментов в выдаче; подобраны замером на тестовом
+# наборе (docs/rag-retrieval/tuning.md).
+similarity_threshold: 0.8
+top_k: 5

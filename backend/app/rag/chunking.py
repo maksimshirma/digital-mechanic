@@ -1,8 +1,8 @@
 from app.rag.pages import Page
 from app.rag.types import Chunk
 
-CHUNK_WORDS = 300
-OVERLAP_WORDS = 50
+CHUNK_WORDS = 150
+OVERLAP_WORDS = 30
 
 
 def _windows(words: list[str]) -> list[list[str]]:

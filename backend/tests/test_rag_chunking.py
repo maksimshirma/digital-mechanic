@@ -16,16 +16,16 @@ def test_chunk_never_crosses_page(tmp_path):
     assert "b0" not in chunks[0].text and "a0" not in chunks[1].text
 
 
-def test_long_text_is_cut_into_300_words_with_50_overlap(tmp_path):
+def test_long_text_is_cut_into_150_words_with_30_overlap(tmp_path):
     path = make_pdf(tmp_path / "a.pdf", [_words("w", 700)])
     pages = read_pages(path)
     # insert_textbox режет по ширине; слов на странице должно остаться ровно 700
     assert len(pages[0].text.split()) == 700
     chunks = chunk_pages(pages, "doc", MODELS)
     sizes = [len(c.text.split()) for c in chunks]
-    assert sizes == [300, 300, 200]
+    assert sizes == [150, 150, 150, 150, 150, 100]
     first, second = chunks[0].text.split(), chunks[1].text.split()
-    assert first[-50:] == second[:50]
+    assert first[-30:] == second[:30]
 
 
 def test_table_is_a_single_chunk_without_duplicate_in_text(tmp_path):

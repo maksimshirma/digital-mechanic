@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     llm_model: NonEmpty
     llm_fallback_model: NonEmpty
     llm_timeout: float = Field(default=60.0, gt=0)
+    # Судья оценки качества RAG: модель сильнее агентской. Бэкенду не нужна, только прогону набора
+    judge_model: str | None = None
     database_url: NonEmpty
     access_code: SecretStr = Field(min_length=1)
     chief_access_code: SecretStr = Field(min_length=1)

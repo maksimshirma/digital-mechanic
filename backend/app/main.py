@@ -37,6 +37,7 @@ from app.library.service import DocumentLibrary
 from app.llm.factory import build_llm_client
 from app.logging_setup import add_request_logging, configure_logging
 from app.rag.embeddings import SentenceTransformerEmbedder
+from app.rag.search import HybridManualSearch, SearchSettings
 from app.rag.starter import DataDirs
 from app.rag.store import NumpyBm25Store
 from app.rules.backfill import fill_scenarios
@@ -99,7 +100,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.llm, llm_http = build_llm_client(config.settings, config.texts)
     dirs = DataDirs()
     store = NumpyBm25Store(dirs.index)
-    embedder = SentenceTransformerEmbedder(config.file("rag.yaml", RagConfig).embedding_model)
+    rag_config = config.file("rag.yaml", RagConfig)
+    embedder = SentenceTransformerEmbedder(rag_config.embedding_model)
     library = DocumentLibrary(
         session_factory, store, embedder, dirs, {v.engine_model for v in vehicles}
     )
@@ -109,6 +111,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         config.file("manuals.yaml", ManualsConfig), config.settings.manuals_source_dir
     )
     app.state.library = library
+    app.state.manual_search = HybridManualSearch(
+        store,
+        embedder,
+        library,
+        SearchSettings(rag_config.similarity_threshold, rag_config.top_k),
+    )
     yield
     library.stop()
     await llm_http.aclose()

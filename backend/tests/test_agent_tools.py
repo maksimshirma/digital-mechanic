@@ -97,7 +97,45 @@ def test_search_goes_through_the_search_interface(factory):
     data = parse(call(registry, "search_manual", {"query": "жёсткая работа"}).text)
 
     assert search.queries == [("ЯМЗ-236М2", "жёсткая работа")]
-    assert data["passages"] == [{"document": "ЯМЗ-236М2", "page": 12, "text": "текст"}]
+    assert data["passages"] == [
+        {"source": "ЯМЗ-236М2, стр. 12", "document": "ЯМЗ-236М2", "page": 12, "text": "текст"}
+    ]
+    assert next(iter(data)) == "passages"
+    assert data["engine_model"] == "ЯМЗ-236М2"
+
+
+def test_search_without_matches_says_no_data_with_engine(factory):
+    registry = build_registry(make_context(factory, search=FakeSearch([])))
+
+    observation = call(registry, "search_manual", {"query": "жёсткая работа"})
+
+    data = parse(observation.text)
+    assert not observation.is_error
+    assert data["passages"] == []
+    assert data["no_data"] == "в руководстве на ЯМЗ-236М2 нет данных по «жёсткая работа»"
+    assert "данных недостаточно" in data["hint"]
+
+
+def test_search_failure_is_an_error_different_from_no_data(factory):
+    class Broken(FakeSearch):
+        def search(self, engine_model, query):
+            raise RuntimeError("индекс повреждён")
+
+    registry = build_registry(make_context(factory, search=Broken()))
+
+    observation = call(registry, "search_manual", {"query": "жёсткая работа"})
+
+    data = parse(observation.text)
+    assert observation.is_error
+    assert data["error"] == "ошибка поиска, повтори"
+    assert "no_data" not in data
+
+
+def test_search_tool_has_no_engine_argument(factory):
+    registry = build_registry(make_context(factory))
+    schemas = {s["function"]["name"]: s["function"] for s in registry.schemas()}
+
+    assert list(schemas["search_manual"]["parameters"]["properties"]) == ["query"]
 
 
 def test_draft_is_built_from_last_valid_check_and_not_sent(factory):
