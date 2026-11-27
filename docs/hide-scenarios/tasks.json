@@ -1,0 +1,152 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Вердикт без scenario и признаки",
+      "slice": "001-api-contract.md",
+      "goal": "`verdict.code` не несёт `scenario`; вместо него булевы `retry_record` и `subscription_limit`.",
+      "criteria": [
+        "В `verdict.code` нет `scenario` и кодов S00–S44, в том числе в SSE `text` с вердиктом",
+        "`retry_record: true` для S30, S40, S41, S42, иначе `false`",
+        "`subscription_limit: true` для S44, иначе `false`",
+        "Сценарий в проверке (БД) вычисляется и сохраняется как раньше",
+        "pytest, ruff check и ruff format --check в backend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T2",
+      "title": "Отсечка по лимиту в SSE",
+      "slice": "001-api-contract.md",
+      "goal": "Событие `text` при отсечке по лимиту несёт `subscription_limit: true` вместо `scenario: S44`.",
+      "criteria": [
+        "В событии `text` при отсечке нет `scenario` и кода S44, на верхнем уровне `subscription_limit: true`",
+        "Текст действия не изменился",
+        "Событие `done` не меняется: `limit_reached` по-прежнему про лимит шагов агента",
+        "pytest, ruff check и ruff format --check в backend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T3",
+      "title": "История ТС и сводка сессии без scenario",
+      "slice": "001-api-contract.md",
+      "goal": "Ответ истории ТС (`entry_json`) и сводка сессии главного механика не отдают `scenario`.",
+      "criteria": [
+        "В ответе истории ТС нет поля `scenario`, остальные поля прежние",
+        "В сводке сессии нет поля `scenario`, остальные поля прежние",
+        "Сценарий в проверке (БД) не затронут",
+        "pytest, ruff check и ruff format --check в backend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T4",
+      "title": "Ответ 502 и тексты ошибок заявки",
+      "slice": "001-api-contract.md",
+      "goal": "Ответ 502 ТОиР отдаёт только `kind` и `message`; сообщения о недопустимой заявке без слова «сценарий».",
+      "criteria": [
+        "В ответе 502 нет `scenario`, есть `kind` и `message`",
+        "Нарушение `ticket_not_allowed` и 409 в `tickets/api.py` говорят «По этой проверке заявка не предусмотрена»",
+        "Тексты для агента (промпты, ошибки инструментов) не тронуты: это слайс 004",
+        "pytest, ruff check и ruff format --check в backend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T5",
+      "title": "Фильтр журнала на выдаче",
+      "slice": "002-journal-view.md",
+      "goal": "`session_journal` убирает `scenario` из выдачи, хранение не меняется.",
+      "criteria": [
+        "В ответе журнала нет `scenario` и кодов S00–S44: ни в записях сервисов (объект), ни в `calls[].observation` шагов (строка JSON), в том числе у старых записей `run_diagnostics`",
+        "`reason`, `failure.reason` и ответ ML в выдаче остаются",
+        "`content` записи в БД до и после чтения журнала не меняется",
+        "pytest, ruff check и ruff format --check в backend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T6",
+      "title": "Признаки и типы во фронте",
+      "slice": "003-frontend.md",
+      "goal": "`useAgent` и `MechanicApp` работают по `subscription_limit` и `retry_record`; коды сценариев из логики и типов удалены.",
+      "criteria": [
+        "В `frontend/src` нет `RECORD_AGAIN`, `LIMIT_SCENARIO` и кодов S00–S44",
+        "`scenario` убран из типов `agent/types.ts` и тестовых SSE-фикстур",
+        "Плашка лимита подписки и кнопка повтора записи работают как раньше, но по явным признакам",
+        "`npm test`, `npm run lint` и `tsc -b` в frontend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T1",
+        "T2"
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "Карточки без сценария",
+      "slice": "003-frontend.md",
+      "goal": "Карточки ТС и сессии не показывают код и строку «Сценарий»; `scenario` убран из типов, фикстур и локалей.",
+      "criteria": [
+        "`CardStep` и `VehicleCard` показывают только статус",
+        "`SessionCard` без строки «Сценарий»; ключ `chief.session.scenario` и поле `scenario` в `api/types.ts`, `chief/api.ts`, фикстурах удалены",
+        "Запись истории типа «заявка» не меняется; «проверка» без статуса даёт пустую строку",
+        "В UI механика и главного механика нет кодов S00–S44 и слова «сценарий»",
+        "`npm test`, `npm run lint` и `tsc -b` в frontend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T3"
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "Тексты для модели",
+      "slice": "004-agent-context.md",
+      "goal": "`system_prompt`, `draft_request`, описание `run_diagnostics` и ошибка `prepare_ticket_draft` говорят об «ограничениях проверки».",
+      "criteria": [
+        "В этих текстах нет слова «сценарий» и кодов S00–S44",
+        "Смысл правил прежний: ограничения принимаются как факт, черновик не готовится, если проверка не предполагает заявку",
+        "pytest, ruff check и ruff format --check в backend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T9",
+      "title": "Справочник и факты сессии",
+      "slice": "004-agent-context.md",
+      "goal": "Из префикса убран справочник сценариев; факты сессии несут блок `constraints` вместо JSON сценария.",
+      "criteria": [
+        "В `reference_text` нет «Справочника сценариев» и кодов; справочник неисправностей остаётся",
+        "В `facts_text` блок `constraints` (`action_text`, режим заявки, срочность) без кода и модификаторов",
+        "Черновик по-прежнему не готовится, если проверка не предполагает заявку",
+        "pytest, ruff check и ruff format --check в backend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": []
+    },
+    {
+      "id": "T10",
+      "title": "constraints в run_diagnostics и вердикт",
+      "slice": "004-agent-context.md",
+      "goal": "Результат `run_diagnostics` отдаёт `constraints` вместо `scenario`; `verdict.py` берёт сценарий из внутренних данных, не из результата инструмента.",
+      "criteria": [
+        "В результате `run_diagnostics` нет `scenario`, модификаторов и кода; есть `constraints` (`action_text`, режим заявки, срочность)",
+        "Вердикт (статус, действие, срочность, признаки T1) и правило `NO_REFERENCE_SCENARIOS` работают как раньше, тесты вердикта зелёные",
+        "В новых записях журнала `constraints` виден как обычный шаг агента, `scenario` нет",
+        "pytest, ruff check и ruff format --check в backend/ зелёные"
+      ],
+      "status": "todo",
+      "dependsOn": [
+        "T1"
+      ]
+    }
+  ]
+}
