@@ -1,5 +1,5 @@
-import { act, fireEvent, screen } from '@testing-library/react'
-import { vi } from 'vitest'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { expect, vi } from 'vitest'
 import type { Vehicle } from '../api/types.ts'
 import ru from '../locales/ru.json'
 import { RECORDING_SECONDS } from '../mechanic/setup.ts'
@@ -53,7 +53,10 @@ export async function reachVerdict(vehicle = MAZ) {
   const input = document.querySelector('input[type=file]') as HTMLInputElement
   fireEvent.change(input, { target: { files: [new File(['x'], 'stand.jpg', { type: 'image/jpeg' })] } })
   await screen.findByRole('img', { name: ru.setup.standAlt })
+  fireEvent.click(screen.getByRole('button', { name: ru.setup.confirmPhoto }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: ru.setup.confirmPhoto })).toBeNull())
   fireEvent.click(screen.getByRole('button', { name: ru.setup.record }))
+  fireEvent.click(screen.getByRole('button', { name: ru.reminder.ready }))
   await seconds(RECORDING_SECONDS)
   fireEvent.click(screen.getByRole('button', { name: ru.setup.analyse }))
   await screen.findByRole('region', { name: ru.verdict.title })

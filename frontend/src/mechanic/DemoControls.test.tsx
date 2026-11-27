@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Vehicle } from '../api/types.ts'
 import '../i18n.ts'
@@ -67,7 +67,10 @@ async function recordInSetup() {
   const input = document.querySelector('input[type=file]') as HTMLInputElement
   fireEvent.change(input, { target: { files: [new File(['x'], 'stand.jpg', { type: 'image/jpeg' })] } })
   await screen.findByRole('img', { name: ru.setup.standAlt })
+  fireEvent.click(screen.getByRole('button', { name: ru.setup.confirmPhoto }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: ru.setup.confirmPhoto })).toBeNull())
   fireEvent.click(screen.getByRole('button', { name: ru.setup.record }))
+  fireEvent.click(screen.getByRole('button', { name: ru.reminder.ready }))
   for (let i = 0; i < RECORDING_SECONDS; i++) {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000)

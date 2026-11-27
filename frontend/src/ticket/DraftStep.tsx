@@ -5,6 +5,7 @@ import { useDocumentIds } from '../agent/documents.ts'
 import { Sources } from '../agent/Sources.tsx'
 import { vehicleTitle } from '../mechanic/api.ts'
 import type { Diagnosis } from '../mechanic/flow.ts'
+import { StepHint } from '../mechanic/StepHint.tsx'
 import { useLoad } from '../mechanic/useLoad.ts'
 import { ServiceError } from '../shell/ServiceError.tsx'
 import { fetchDraft, sendTicket, type SendResult } from './api.ts'
@@ -73,6 +74,7 @@ export function DraftStep({ diagnosis, onCreated }: Props) {
 
   return (
     <Stack spacing={2}>
+      <StepHint>{t('hint.draft')}</StepHint>
       {result?.status === 'rejected' && (
         <Alert severity="error">
           <AlertTitle>{t('ticket.rejected')}</AlertTitle>

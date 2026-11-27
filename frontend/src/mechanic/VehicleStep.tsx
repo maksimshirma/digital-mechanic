@@ -31,6 +31,7 @@ import {
 } from './api.ts'
 import type { Diagnosis } from './flow.ts'
 import { useMechanic } from './MechanicContext.tsx'
+import { StepHint } from './StepHint.tsx'
 import { useLoad } from './useLoad.ts'
 
 type Props = { onChosen: (diagnosis: Diagnosis) => void; notice?: string }
@@ -94,6 +95,7 @@ export function VehicleStep({ onChosen, notice }: Props) {
 
   return (
     <Stack spacing={2}>
+      <StepHint>{t('hint.vehicle')}</StepHint>
       {notice && <Alert severity="success">{notice}</Alert>}
       <Button
         component="label"

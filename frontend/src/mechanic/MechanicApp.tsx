@@ -1,18 +1,23 @@
-import { Button, FormControlLabel, MenuItem, Stack, Switch } from '@mui/material'
+import { Button, FormControlLabel, MenuItem, Stack, Switch, ThemeProvider } from '@mui/material'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentThread } from '../agent/AgentThread.tsx'
 import { ChatInput } from '../agent/ChatInput.tsx'
 import { useAgent } from '../agent/useAgent.ts'
+import { OnboardingTour } from '../onboarding/OnboardingTour.tsx'
+import { markTourSeen, tourSeen } from '../onboarding/tourFlag.ts'
 import { AppShell } from '../shell/AppShell.tsx'
 import { DraftStep } from '../ticket/DraftStep.tsx'
 import { TicketOffer } from '../ticket/TicketOffer.tsx'
 import { webSpeechRecognizer } from '../voice/recognizer.ts'
+import { webSpeaker } from '../voice/speaker.ts'
 import { CardStep } from './CardStep.tsx'
 import { FinishButton } from './FinishButton.tsx'
+import { StepHint } from './StepHint.tsx'
 import { DemoCheckPicker, ResetProgressButton } from './DemoControls.tsx'
 import { previous, START, type Diagnosis, type Step } from './flow.ts'
 import { MechanicProvider, useMechanic } from './MechanicContext.tsx'
+import { mechanicTheme } from './mechanicTheme.ts'
 import { EMPTY_SETUP, type Setup } from './setup.ts'
 import { SetupStep } from './SetupStep.tsx'
 import { StepBanner } from './StepBanner.tsx'
@@ -38,6 +43,21 @@ function DemoSwitch() {
   )
 }
 
+// Повторный показ тура: пункт меню закрывает меню и открывает карусель поверх текущего шага
+function TourItem({ onOpen, closeMenu }: { onOpen: () => void; closeMenu: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <MenuItem
+      onClick={() => {
+        closeMenu()
+        onOpen()
+      }}
+    >
+      {t('tour.title')}
+    </MenuItem>
+  )
+}
+
 type SessionProps = {
   step: SessionStep
   go: (step: Step) => void
@@ -56,6 +76,7 @@ function SessionSteps({ step, go }: SessionProps) {
   // Текст поля чата: голосовой ввод дописывает в него
   const [draftText, setDraftText] = useState('')
   const [recognizer] = useState(() => webSpeechRecognizer())
+  const [speaker] = useState(() => webSpeaker())
   const chosen = demo.on ? demoCheck : ''
 
   if (step.name === 'card') {
@@ -102,7 +123,8 @@ function SessionSteps({ step, go }: SessionProps) {
     const offer = [...agent.messages].reverse().find((message) => message.ticket)?.ticket
     return (
       <Stack spacing={2}>
-        <AgentThread agent={agent} />
+        <StepHint>{t('hint.result')}</StepHint>
+        <AgentThread agent={agent} speaker={speaker} />
         {offer?.offer && !agent.running && (
           <TicketOffer
             offer={offer}
@@ -119,6 +141,9 @@ function SessionSteps({ step, go }: SessionProps) {
           onSend={(text, images) => void agent.send({ kind: 'chat', text, images })}
           recognizer={recognizer}
         />
+        {!failed && !(offer?.offer && !agent.running) && (
+          <FinishButton main sessionId={diagnosis.sessionId} onFinished={() => go({ name: 'vehicle' })} />
+        )}
         {failed && (
           <Button
             variant="contained"
@@ -140,6 +165,8 @@ function SessionSteps({ step, go }: SessionProps) {
 function Steps({ onLogout }: Props) {
   const { t } = useTranslation()
   const [step, setStep] = useState<Step>(START)
+  // Тур при первом входе на устройстве
+  const [tourOpen, setTourOpen] = useState(() => !tourSeen())
   const back = previous(step)
 
   return (
@@ -147,7 +174,12 @@ function Steps({ onLogout }: Props) {
       title={t(`steps.${step.name}`)}
       onBack={back ? () => setStep(back) : undefined}
       onLogout={onLogout}
-      menuExtra={<DemoSwitch />}
+      menuExtra={(closeMenu) => (
+        <>
+          <DemoSwitch />
+          <TourItem onOpen={() => setTourOpen(true)} closeMenu={closeMenu} />
+        </>
+      )}
       banner={<StepBanner step={step} />}
       action={
         step.name !== 'vehicle' && (
@@ -155,6 +187,13 @@ function Steps({ onLogout }: Props) {
         )
       }
     >
+      <OnboardingTour
+        open={tourOpen}
+        onClose={() => {
+          markTourSeen()
+          setTourOpen(false)
+        }}
+      />
       {step.name === 'vehicle' ? (
         <VehicleStep
           notice={step.notice}
@@ -169,8 +208,10 @@ function Steps({ onLogout }: Props) {
 
 export function MechanicApp({ onLogout }: Props) {
   return (
-    <MechanicProvider>
-      <Steps onLogout={onLogout} />
-    </MechanicProvider>
+    <ThemeProvider theme={mechanicTheme}>
+      <MechanicProvider>
+        <Steps onLogout={onLogout} />
+      </MechanicProvider>
+    </ThemeProvider>
   )
 }

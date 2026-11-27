@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Vehicle } from '../api/types.ts'
 import '../i18n.ts'
@@ -58,6 +58,8 @@ async function takeStandPhoto() {
   const input = document.querySelector('input[type=file]') as HTMLInputElement
   fireEvent.change(input, { target: { files: [new File(['x'], 'stand.jpg', { type: 'image/jpeg' })] } })
   await screen.findByRole('img', { name: ru.setup.standAlt })
+  fireEvent.click(screen.getByRole('button', { name: ru.setup.confirmPhoto }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: ru.setup.confirmPhoto })).toBeNull())
 }
 
 // Таймер записи тикает раз в секунду, каждый тик — после рендера
@@ -71,6 +73,7 @@ async function seconds(count: number) {
 
 async function record(name = ru.setup.record) {
   fireEvent.click(screen.getByRole('button', { name }))
+  fireEvent.click(screen.getByRole('button', { name: ru.reminder.ready }))
   await seconds(RECORDING_SECONDS)
 }
 
@@ -87,19 +90,71 @@ test('without a stand photo recording is not available', async () => {
   expect(button(ru.setup.analyse).disabled).toBe(true)
 })
 
-test('stand photo is uploaded, can be retaken, and locks once recording starts', async () => {
+async function shoot() {
+  const input = document.querySelector('input[type=file]') as HTMLInputElement
+  fireEvent.change(input, { target: { files: [new File(['x'], 'stand.jpg', { type: 'image/jpeg' })] } })
+  await screen.findByRole('img', { name: ru.setup.standAlt })
+}
+
+test('stand photo is previewed first and uploaded only after confirm', async () => {
+  const mock = mockApi(routes(() => verdictReply('green')))
+  render(<MechanicApp onLogout={() => {}} />)
+  await openSetup()
+
+  await shoot()
+  expect(calls(mock, 'POST', '/api/sessions/DS-000007/stand-photo')).toHaveLength(0)
+  expect(button(ru.setup.record).disabled).toBe(true)
+  expect(button(ru.setup.retake)).toBeTruthy()
+
+  fireEvent.click(button(ru.setup.confirmPhoto))
+  await waitFor(() => expect(button(ru.setup.record).disabled).toBe(false))
+  expect(calls(mock, 'POST', '/api/sessions/DS-000007/stand-photo')).toHaveLength(1)
+})
+
+test('stand photo can be retaken before recording and locks once recording starts', async () => {
   const mock = mockApi(routes(() => verdictReply('green')))
   render(<MechanicApp onLogout={() => {}} />)
   await openSetup()
 
   await takeStandPhoto()
   expect(screen.getByText(ru.setup.retake)).toBeTruthy()
-  await takeStandPhoto()
+  await shoot()
+  // Новое фото снова требует подтверждения
+  expect(button(ru.setup.record).disabled).toBe(true)
+  fireEvent.click(button(ru.setup.confirmPhoto))
+  await waitFor(() => expect(button(ru.setup.record).disabled).toBe(false))
   expect(calls(mock, 'POST', '/api/sessions/DS-000007/stand-photo')).toHaveLength(2)
 
   fireEvent.click(button(ru.setup.record))
+  fireEvent.click(screen.getByRole('button', { name: ru.reminder.ready }))
   expect(screen.queryByText(ru.setup.retake)).toBeNull()
-  expect(screen.getByRole('status', { name: ru.setup.recording })).toBeTruthy()
+  // Диалог ещё закрывается: ждём, пока основная часть снова станет доступной
+  expect(await screen.findByRole('status', { name: ru.setup.recording })).toBeTruthy()
+})
+
+test('upload failure after confirm keeps the preview with a retry', async () => {
+  let fail = true
+  const mock = mockApi([
+    {
+      method: 'POST',
+      path: '/api/sessions/DS-000007/stand-photo',
+      reply: () => (fail ? new Response(null, { status: 503 }) : new Response(null, { status: 201 })),
+    },
+    ...routes(() => verdictReply('green')),
+  ])
+  render(<MechanicApp onLogout={() => {}} />)
+  await openSetup()
+  await shoot()
+
+  fireEvent.click(button(ru.setup.confirmPhoto))
+  const retry = await screen.findByRole('button', { name: ru.common.retry })
+  expect(button(ru.setup.confirmPhoto)).toBeTruthy()
+  expect(button(ru.setup.record).disabled).toBe(true)
+
+  fail = false
+  fireEvent.click(retry)
+  await waitFor(() => expect(button(ru.setup.record).disabled).toBe(false))
+  expect(calls(mock, 'POST', '/api/sessions/DS-000007/stand-photo')).toHaveLength(2)
 })
 
 test('recording lasts five seconds and cannot be stopped, then analysis opens the verdict', async () => {
@@ -109,6 +164,7 @@ test('recording lasts five seconds and cannot be stopped, then analysis opens th
   await takeStandPhoto()
 
   fireEvent.click(button(ru.setup.record))
+  fireEvent.click(screen.getByRole('button', { name: ru.reminder.ready }))
   await seconds(RECORDING_SECONDS - 1)
   expect(button(ru.setup.analyse).disabled).toBe(true)
   expect(screen.queryByRole('button', { name: ru.setup.record })).toBeNull()
@@ -155,4 +211,45 @@ test('no recorded checks left keeps analysis disabled', async () => {
 
   expect(button(ru.setup.analyse).disabled).toBe(true)
   expect(screen.getByText(ru.card.noChecks)).toBeTruthy()
+})
+
+test('every recording start asks for the reminder first and cancel starts nothing', async () => {
+  mockApi(routes(() => verdictReply('green')))
+  render(<MechanicApp onLogout={() => {}} />)
+  await openSetup()
+  await takeStandPhoto()
+
+  fireEvent.click(button(ru.setup.record))
+  expect(screen.getByRole('dialog', { name: ru.reminder.title })).toBeTruthy()
+  expect(screen.getByText(ru.reminder.text)).toBeTruthy()
+  expect(screen.getByRole('img', { name: ru.reminder.diagramAlt })).toBeTruthy()
+  expect(screen.queryByRole('status', { name: ru.setup.recording })).toBeNull()
+
+  fireEvent.click(button(ru.reminder.cancel))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.queryByRole('status', { name: ru.setup.recording })).toBeNull()
+  expect(button(ru.setup.record)).toBeTruthy()
+
+  fireEvent.click(button(ru.setup.record))
+  fireEvent.click(button(ru.reminder.ready))
+  // Диалог ещё закрывается: ждём, пока основная часть снова станет доступной
+  expect(await screen.findByRole('status', { name: ru.setup.recording })).toBeTruthy()
+})
+
+test('the reminder is shown again before a repeated recording', async () => {
+  const failed = () =>
+    verdictReply('gray', {
+      code: { status: 'gray', action: 'Повторите запись', urgency: null, retry_record: true, subscription_limit: false },
+    })
+  mockApi(routes(failed))
+  render(<MechanicApp onLogout={() => {}} />)
+  await openSetup()
+  await takeStandPhoto()
+  await record()
+  fireEvent.click(button(ru.setup.analyse))
+  fireEvent.click(await screen.findByRole('button', { name: ru.result.recordAgain }))
+  await screen.findByRole('heading', { name: ru.steps.setup })
+
+  fireEvent.click(button(ru.setup.recordAgain))
+  expect(screen.getByRole('dialog', { name: ru.reminder.title })).toBeTruthy()
 })

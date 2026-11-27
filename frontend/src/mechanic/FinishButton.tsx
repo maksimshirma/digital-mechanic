@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { ServiceError } from '../shell/ServiceError.tsx'
 import { completeSession } from './api.ts'
 
-type Props = { sessionId: string; onFinished: () => void }
+// main — главная кнопка шага (крупная), иначе текстовая кнопка в шапке
+type Props = { sessionId: string; onFinished: () => void; main?: boolean }
 
 // «Завершить» без заявки: сессию не вернуть, поэтому с подтверждением
-export function FinishButton({ sessionId, onFinished }: Props) {
+export function FinishButton({ sessionId, onFinished, main }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -29,7 +30,10 @@ export function FinishButton({ sessionId, onFinished }: Props) {
 
   return (
     <>
-      <Button color="inherit" onClick={() => setOpen(true)}>
+      <Button
+        {...(main ? { variant: 'contained', size: 'large' } : { color: 'inherit' })}
+        onClick={() => setOpen(true)}
+      >
         {t('finish.button')}
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)}>
