@@ -72,7 +72,7 @@ def start_session(body: SessionRequest, request: Request) -> dict:
     }
 
 
-def _entry_json(entry: HistoryEntry) -> dict:
+def entry_json(entry: HistoryEntry) -> dict:
     check, ticket = entry.check, entry.ticket
     return {
         "kind": entry.kind,
@@ -90,7 +90,7 @@ def history(vehicle_id: str, request: Request, limit: int = Query(5, ge=0, le=10
     state = request.app.state
     _card(state, vehicle_id)
     with state.session_factory() as db:
-        return [_entry_json(entry) for entry in vehicle_history(db, vehicle_id, limit)]
+        return [entry_json(entry) for entry in vehicle_history(db, vehicle_id, limit)]
 
 
 @router.post("/sessions/{session_id}/complete", status_code=204)

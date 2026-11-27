@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+import pymupdf
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -279,6 +280,16 @@ class DocumentLibrary:
             db.commit()
         self._store.set_archived(document_id, True)
 
+    def restore(self, document_id: str) -> None:
+        """Документ из архива снова виден поиску агента."""
+        with self._session_factory() as db:
+            document = db.get(Document, document_id)
+            if document is None:
+                raise DocumentNotFound(document_id)
+            document.archived = False
+            db.commit()
+        self._store.set_archived(document_id, False)
+
     def delete(self, document_id: str) -> None:
         """Полное удаление: запись, PDF, индекс. Только без ссылок и не для стартовых."""
         with self._session_factory() as db:
@@ -330,6 +341,17 @@ class DocumentLibrary:
             document = db.get(Document, document_id)
             path = self._dirs.root / document.file_path if document else None
         return path if path is not None and path.is_file() else None
+
+    def page_count(self, document_id: str) -> int | None:
+        """Число страниц PDF; None, если файла нет или он не читается."""
+        path = self.document_file(document_id)
+        if path is None:
+            return None
+        try:
+            with pymupdf.open(path) as pdf:
+                return pdf.page_count
+        except (pymupdf.FileDataError, RuntimeError):
+            return None
 
     def figure_file(self, figure_id: str) -> Path | None:
         match = _FIGURE_ID.fullmatch(figure_id)

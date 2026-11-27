@@ -3,17 +3,19 @@ import { useCallback, useEffect, useState } from 'react'
 import { setUnauthorizedHandler } from './api/client.ts'
 import { fetchRole, logout } from './auth/auth.ts'
 import { LoginScreen } from './auth/LoginScreen.tsx'
+import type { Role } from './api/types.ts'
+import { ChiefApp } from './chief/ChiefApp.tsx'
 import { MechanicApp } from './mechanic/MechanicApp.tsx'
 import { theme } from './theme.ts'
 
-type Auth = 'checking' | 'guest' | 'signed-in'
+type Auth = 'checking' | 'guest' | Role
 
 function App() {
   const [auth, setAuth] = useState<Auth>('checking')
 
   const check = useCallback(() => {
     fetchRole().then(
-      (role) => setAuth(role ? 'signed-in' : 'guest'),
+      (role) => setAuth(role ?? 'guest'),
       // Сервер недоступен: показываем вход, ошибку покажет попытка входа
       () => setAuth('guest'),
     )
@@ -42,8 +44,9 @@ function App() {
           <CircularProgress aria-label="loading" />
         </Box>
       )}
-      {auth === 'guest' && <LoginScreen onLoggedIn={() => setAuth('signed-in')} />}
-      {auth === 'signed-in' && <MechanicApp onLogout={signOut} />}
+      {auth === 'guest' && <LoginScreen onLoggedIn={check} />}
+      {auth === 'mechanic' && <MechanicApp onLogout={signOut} />}
+      {auth === 'chief' && <ChiefApp onLogout={signOut} />}
     </ThemeProvider>
   )
 }

@@ -108,3 +108,29 @@ test('401 on any request returns to the login screen', async () => {
 
   expect(await screen.findByRole('button', { name: ru.login.submit })).toBeTruthy()
 })
+
+test('the chief role opens the three chief sections', async () => {
+  mockApi([
+    { path: '/api/auth/me', reply: () => json({ role: 'chief' }) },
+    { path: '/api/chief/fleet', reply: () => json([]) },
+    { path: '/api/subscription/usage', reply: () => json({
+      spent_usd: 0.1, limit_usd: 1, share: 0.1, warning: false, cycles: 1,
+      period_start: '2026-11-27T00:00:00+03:00', period_end: '2026-11-28T00:00:00+03:00',
+    }) },
+  ])
+
+  render(<App />)
+
+  for (const name of Object.values(ru.chief.sections)) {
+    expect(await screen.findByRole('tab', { name })).toBeTruthy()
+  }
+})
+
+test('the mechanic role does not see the chief sections', async () => {
+  mockApi([{ path: '/api/auth/me', reply: () => json({ role: 'mechanic' }) }, ...mechanicRoutes])
+
+  render(<App />)
+  await screen.findByRole('heading', { name: ru.steps.vehicle })
+
+  expect(screen.queryByRole('tab', { name: ru.chief.sections.fleet })).toBeNull()
+})

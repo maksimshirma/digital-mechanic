@@ -132,3 +132,38 @@ def test_searchable_documents_are_ready_unarchived_and_of_the_engine(tmp_path):
     library.archive(document_id)
     assert library.searchable_documents("ЯМЗ-236М2") == {}
     library.stop()
+
+
+def test_restore_returns_archived_document_to_search(tmp_path):
+    library, store, _, _, _ = make_library(tmp_path)
+    document_id = _uploaded(tmp_path, library)
+    library.archive(document_id)
+
+    library.restore(document_id)
+
+    assert library.searchable_documents("ЯМЗ-236М2") == {document_id: "Manual A"}
+    assert not any(d.archived for d in library.documents())
+    assert document_id not in store._archived
+    library.stop()
+
+
+def test_api_restore_pages_and_roles(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.access.guard import require_access
+    from app.access.tokens import Role
+    from app.main import app
+
+    library, *_ = make_library(tmp_path)
+    document_id = _uploaded(tmp_path, library)
+    with TestClient(app) as client:
+        client.app.state.library = library
+        (listed,) = client.get("/api/library/documents").json()
+        assert listed["pages"] == 1
+        assert client.post(f"/api/library/documents/{document_id}/archive").status_code == 204
+        assert client.post(f"/api/library/documents/{document_id}/restore").status_code == 204
+        assert client.get("/api/library/documents").json()[0]["archived"] is False
+        assert client.post("/api/library/documents/nope/restore").status_code == 404
+        app.dependency_overrides[require_access] = lambda: Role.MECHANIC
+        assert client.post(f"/api/library/documents/{document_id}/restore").status_code == 403
+    library.stop()

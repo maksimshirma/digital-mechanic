@@ -1,0 +1,179 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Парк",
+      "slice": "001-chief-api.md",
+      "goal": "Роут `GET /api/chief/fleet` отдаёт ТС реестра с группой в порядке приоритета, доступен роли `chief`.",
+      "criteria": [
+        "Ответ `[{vehicle_id, garage_no, make, model, engine_model, group, urgency, last_checked_at, defects, notify_chief}]`",
+        "Порядок: карантин → внимание → мало данных → норма",
+        "Роль `mechanic` получает отказ",
+        "pytest на роут проходит"
+      ],
+      "status": "done",
+      "dependsOn": []
+    },
+    {
+      "id": "T2",
+      "title": "Карточка ТС",
+      "slice": "001-chief-api.md",
+      "goal": "Роут `GET /api/chief/vehicles/{id}` отдаёт карточку, группу, историю и ряд score.",
+      "criteria": [
+        "Ответ `{vehicle, group, history, scores}`",
+        "`history` — до 20 проверок и заявок, новые сверху",
+        "`scores` — не больше 5 валидных проверок `[{session_id, checked_at, anomaly_score}]`, старые первыми, `check_failed` не входит",
+        "404 по чужому id, отказ `mechanic`",
+        "pytest проходит"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T1"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Сводка сессии",
+      "slice": "001-chief-api.md",
+      "goal": "Роут `GET /api/chief/sessions/{id}` отдаёт вердикт, сценарий, заявку и стоимость.",
+      "criteria": [
+        "Ответ `{session_id, scenario, urgency, verdict, ticket, cost_usd}`",
+        "`ticket` — `{ticket_id, status}` или `null`",
+        "404 по чужому id, отказ `mechanic`",
+        "pytest проходит"
+      ],
+      "status": "done",
+      "dependsOn": []
+    },
+    {
+      "id": "T4",
+      "title": "Библиотека: возврат и страницы",
+      "slice": "001-chief-api.md",
+      "goal": "Метод сервиса и роут `POST /api/library/documents/{id}/restore`, поле `pages` в списке документов.",
+      "criteria": [
+        "`restore` отвечает 204, нет документа — 404, отказ `mechanic`",
+        "После `restore` документ находится поиском агента, после `archive` — нет",
+        "`GET /library/documents` отдаёт `pages`",
+        "pytest проходит"
+      ],
+      "status": "done",
+      "dependsOn": []
+    },
+    {
+      "id": "T5",
+      "title": "Роль и разделы",
+      "slice": "002-chief-shell.md",
+      "goal": "Приложение выбирает экраны по роли из `/auth/me`: `chief` получает три раздела; добавлен Recharts.",
+      "criteria": [
+        "Роль `chief` открывает «Парк», «Библиотека», «Расход», роль `mechanic` их не видит",
+        "401 на любом запросе возвращает на вход",
+        "Ошибка загрузки раздела — сообщение и кнопка повтора",
+        "Экран 375 px без горизонтальной прокрутки",
+        "Recharts в зависимостях, `npm run build` проходит",
+        "vitest, `npm run lint` и `tsc -b` проходят"
+      ],
+      "status": "done",
+      "dependsOn": []
+    },
+    {
+      "id": "T6",
+      "title": "Плашка и раздел «Расход»",
+      "slice": "002-chief-shell.md",
+      "goal": "Плашка расхода на всех разделах и раздел «Расход» по `/subscription/usage`.",
+      "criteria": [
+        "Плашка «израсходовано X из Y за период» совпадает с ответом `/subscription/usage`",
+        "Обновление раз в 60 с и при смене раздела",
+        "При `warning=true` показано предупреждение",
+        "Раздел «Расход» показывает период, расход, лимит, число циклов",
+        "vitest, `npm run lint` и `tsc -b` проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T5"
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "Парк",
+      "slice": "003-fleet-and-vehicle.md",
+      "goal": "Раздел «Парк»: группы и приоритетный список.",
+      "criteria": [
+        "Показано число ТС по четырём группам",
+        "Приоритетный список в порядке ответа API",
+        "Клик по ТС открывает карточку ТС",
+        "vitest, `npm run lint` и `tsc -b` проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T1",
+        "T5"
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "Карточка ТС и график",
+      "slice": "003-fleet-and-vehicle.md",
+      "goal": "Карточка ТС с историей и графиком `anomaly_score` на Recharts.",
+      "criteria": [
+        "Показаны история проверок и заявок",
+        "График по `scores` с подписью «растёт», «снижается» или «стабильно»: «стабильно», если разница последнего и первого score меньше 0.05, порог — константа в коде",
+        "Меньше 3 проверок: точки без линии тренда и «данных мало для тенденции»",
+        "vitest, `npm run lint` и `tsc -b` проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T2",
+        "T7"
+      ]
+    },
+    {
+      "id": "T9",
+      "title": "Карточка сессии",
+      "slice": "003-fleet-and-vehicle.md",
+      "goal": "Карточка сессии из истории ТС.",
+      "criteria": [
+        "Показаны вердикт и сценарий, заявка и `ticket_id`, стоимость сессии",
+        "Лента шагов — `GET /sessions/{id}/journal` через `JournalFeed`",
+        "vitest, `npm run lint` и `tsc -b` проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T3",
+        "T8"
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "Список и архив",
+      "slice": "004-library-screen.md",
+      "goal": "Раздел «Библиотека»: активный список, список архива, отправка в архив и возврат.",
+      "criteria": [
+        "Активный список: название, двигатели, страниц, статус",
+        "Отдельный список архива по `archived`",
+        "«В архив» убирает документ из активного списка, «Вернуть» возвращает",
+        "Окончательного удаления на экране нет",
+        "vitest, `npm run lint` и `tsc -b` проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T4",
+        "T5"
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "Загрузка PDF",
+      "slice": "004-library-screen.md",
+      "goal": "Форма загрузки PDF и статус индексации.",
+      "criteria": [
+        "Форма: файл, название, модели двигателей, `POST /library/documents`",
+        "Статус «обрабатывается» опрашивается раз в 3 с до «готово» или «ошибка» с причиной",
+        "vitest, `npm run lint` и `tsc -b` проходят"
+      ],
+      "status": "done",
+      "dependsOn": [
+        "T10"
+      ]
+    }
+  ]
+}
