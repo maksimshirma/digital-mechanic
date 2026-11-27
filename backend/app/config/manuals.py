@@ -26,6 +26,10 @@ class RagConfig(BaseModel):
     # Порог на косинус вектора: ниже — «нет данных». Подбирается замером на тестовом наборе
     similarity_threshold: float = Field(default=0.8, ge=0, le=1)
     top_k: int = Field(default=5, ge=1)
+    # Квота на документ в выдаче без выбранного документа
+    max_per_document: int = Field(default=3, ge=1)
+    # Кросс-энкодер для re-ranking кандидатов; пусто — выключен. Включается по замеру
+    reranker_model: str = ""
 
 
 def check_manual_models(manuals: ManualsConfig, fleet_models: set[str]) -> list[str]:

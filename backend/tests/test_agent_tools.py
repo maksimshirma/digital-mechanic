@@ -143,7 +143,8 @@ def test_search_tool_has_no_engine_argument(factory):
     registry = build_registry(make_context(factory))
     schemas = {s["function"]["name"]: s["function"] for s in registry.schemas()}
 
-    assert list(schemas["search_manual"]["parameters"]["properties"]) == ["query"]
+    assert list(schemas["search_manual"]["parameters"]["properties"]) == ["query", "document"]
+    assert schemas["search_manual"]["parameters"]["required"] == ["query"]
 
 
 def test_draft_is_built_from_last_valid_check_and_not_sent(factory):
@@ -240,3 +241,53 @@ def test_draft_is_refused_for_normal_and_failed_checks(factory, changes):
     observation = call(registry, "prepare_ticket_draft", {"conclusion": "x", "operations": ["y"]})
 
     assert observation.is_error and count(factory, Draft) == 0
+
+
+def test_search_with_document_passes_the_exact_title_to_the_search(factory):
+    search = FakeSearch()
+    registry = build_registry(make_context(factory, search=search))
+
+    call(registry, "search_manual", {"query": "момент", "document": "  ямз-236м2   рк "})
+
+    assert search.documents_asked == ["ЯМЗ-236М2 РК"]
+
+
+def test_search_without_document_asks_all_documents(factory):
+    search = FakeSearch()
+    registry = build_registry(make_context(factory, search=search))
+
+    call(registry, "search_manual", {"query": "момент"})
+
+    assert search.documents_asked == [None]
+
+
+def test_unknown_document_is_a_tool_error_with_the_available_list(factory):
+    search = FakeSearch()
+    registry = build_registry(make_context(factory, search=search))
+
+    observation = call(registry, "search_manual", {"query": "момент", "document": "ЗМЗ РК"})
+
+    data = parse(observation.text)
+    assert observation.is_error and data["error"] == "нет такого руководства для этого ТС"
+    assert "ЯМЗ-236М2; ЯМЗ-236М2 РК" in data["hint"]
+    assert search.queries == []
+
+
+def test_no_data_with_document_names_the_document(factory):
+    registry = build_registry(make_context(factory, search=FakeSearch([])))
+
+    data = parse(
+        call(registry, "search_manual", {"query": "момент", "document": "ЯМЗ-236М2 РК"}).text
+    )
+
+    assert data["no_data"] == "в руководстве «ЯМЗ-236М2 РК» нет данных по «момент»"
+
+
+def test_tool_description_lists_the_manuals_of_the_vehicle_engine(factory):
+    registry = build_registry(make_context(factory, search=FakeSearch()))
+    schemas = {s["function"]["name"]: s["function"] for s in registry.schemas()}
+
+    assert (
+        "Руководства двигателя этого ТС: ЯМЗ-236М2; ЯМЗ-236М2 РК."
+        in (schemas["search_manual"]["description"])
+    )

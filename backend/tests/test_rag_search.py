@@ -113,3 +113,100 @@ def test_word_match_ranks_first_when_both_lists_agree(parts):
     found = _search(parts, threshold=0.0).search("ЯМЗ-536", "клапаны зазор")
 
     assert found[0].page == 11
+
+
+def _two_documents(tmp_path, counts=(2, 6)):
+    """РЭ короткое, РК длинное и совпадает с запросом «ремонту» сильнее."""
+    embedder = FakeEmbedder()
+    store = NumpyBm25Store(tmp_path / "index")
+    for (doc, label), count in zip(
+        (("re", "эксплуатации"), ("rk", "ремонту")), counts, strict=True
+    ):
+        _add(
+            store,
+            embedder,
+            doc,
+            ("M",),
+            [(n, f"масло {label} страница {n}") for n in range(1, count + 1)],
+        )
+    docs = FakeDocuments({"M": {"re": "М РЭ", "rk": "М РК"}})
+    return store, embedder, docs
+
+
+def _quota_search(parts, **settings):
+    store, embedder, docs = parts
+    return HybridManualSearch(store, embedder, docs, SearchSettings(0.8, 5, **settings))
+
+
+def test_document_argument_narrows_the_search_to_that_document(tmp_path):
+    search = _quota_search(_two_documents(tmp_path))
+
+    found = search.search("M", "масло", "М РК")
+
+    assert {p.document for p in found} == {"М РК"} and len(found) == 5
+    assert search.search("M", "масло", "Чужой документ") == []
+
+
+def test_quota_keeps_one_document_from_taking_the_whole_top(tmp_path):
+    search = _quota_search(_two_documents(tmp_path), max_per_document=3)
+
+    found = search.search("M", "масло ремонту")
+
+    per_document = [p.document for p in found]
+    assert len(found) == 5 and per_document.count("М РК") == 3 and per_document.count("М РЭ") == 2
+
+
+def test_quota_does_not_apply_when_the_other_document_has_nothing_above_the_threshold(tmp_path):
+    store, embedder, docs = _two_documents(tmp_path)
+    store.remove_document("re")
+    _add(store, embedder, "re", ("M",), [(1, "зазор клапанов")])  # вектор далёк от запроса
+    search = _quota_search((store, embedder, docs), max_per_document=3)
+
+    found = search.search("M", "масло")
+
+    assert {p.document for p in found} == {"М РК"} and len(found) == 5
+
+
+def test_documents_lists_titles_of_the_engine(tmp_path):
+    search = _quota_search(_two_documents(tmp_path))
+
+    assert search.documents("M") == ["М РК", "М РЭ"] and search.documents("Z") == []
+
+
+class FakeReranker:
+    """Оценка — число «ремонту» в тексте: перебивает порядок RRF."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, int]] = []
+
+    def score(self, query, texts):
+        self.calls.append((query, len(texts)))
+        return [float(t.count("страница 4")) for t in texts]
+
+
+def test_reranker_reorders_the_candidates_above_the_threshold(tmp_path):
+    store, embedder, docs = _two_documents(tmp_path, counts=(2, 6))
+    reranker = FakeReranker()
+    search = HybridManualSearch(store, embedder, docs, SearchSettings(0.8, 3), reranker=reranker)
+
+    found = search.search("M", "масло ремонту", "М РК")
+
+    assert found[0].page == 4 and reranker.calls == [("масло ремонту", 6)]
+
+
+def test_without_a_reranker_the_order_is_the_rrf_order(tmp_path):
+    store, embedder, docs = _two_documents(tmp_path, counts=(2, 6))
+
+    found = HybridManualSearch(store, embedder, docs, SearchSettings(0.8, 3)).search(
+        "M", "масло ремонту", "М РК"
+    )
+
+    assert found[0].page == 1
+
+
+def test_reranker_does_not_run_when_nothing_passed_the_threshold(tmp_path):
+    store, embedder, docs = _two_documents(tmp_path)
+    reranker = FakeReranker()
+    search = HybridManualSearch(store, embedder, docs, SearchSettings(0.999), reranker=reranker)
+
+    assert search.search("M", "ремень") == [] and reranker.calls == []

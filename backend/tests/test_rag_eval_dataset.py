@@ -191,3 +191,84 @@ def test_shipped_dataset_pages_exist_in_pdfs():
         )
         == []
     )
+
+
+def _extras(table=30, document=15, abbreviation=8, control=None):
+    """Вопросы с метками; `control` — сколько из каждой метки в контроле."""
+    items = []
+    for tag, count in (("table", table), ("document", document), ("abbreviation", abbreviation)):
+        ctrl = round(0.3 * count) if control is None else control
+        for i in range(count):
+            engine = ENGINES[i % 4]
+            items.append(
+                {
+                    "id": f"x-{tag}-{i}",
+                    "question": "вопрос",
+                    "type": "answer",
+                    "kind": "norm",
+                    "engine_model": engine,
+                    "doc": OWN[engine],
+                    "page": 1 + i,
+                    "split": "control" if i < ctrl else "tune",
+                    "tags": [tag],
+                }
+            )
+    return items
+
+
+def test_questions_with_tags_extend_the_base_set_without_breaking_its_composition():
+    assert check(build() + _extras()) == []
+
+
+def test_tagged_counts_are_checked_per_tag():
+    errors = check(build() + _extras(table=29, document=15, abbreviation=11))
+
+    assert any("метка table: 29 вопросов, нужно 30" in e for e in errors)
+    assert any("метка abbreviation: 11 вопросов, нужно 5–10" in e for e in errors)
+
+
+def test_tagged_control_share_is_about_30_percent():
+    errors = check(build() + _extras(control=0))
+
+    assert any("метка table: в контроле 0 из 30" in e for e in errors)
+
+
+def test_tagged_question_must_have_an_answer():
+    extras = _extras()
+    extras[0] |= {"type": "no_answer", "doc": None, "page": None, "kind": None}
+
+    assert any(
+        "x-table-0: вопрос с меткой должен быть с ответом" in e for e in check(build() + extras)
+    )
+
+
+def test_alt_reference_is_checked_like_the_main_one():
+    items = build()
+    answer = next(i for i in items if i["type"] == "answer" and i["engine_model"] == "C1")
+    answer["alt"] = [{"doc": "C РК", "page": 5}]
+    assert check(items) == []
+
+    answer["alt"] = [
+        {"doc": "A РЭ", "page": 5},
+        {"doc": "C РК", "page": 99},
+        {"doc": "Нет", "page": 1},
+    ]
+    errors = check(items)
+
+    assert any("alt — «A РЭ» не относится к двигателю C1" in e for e in errors)
+    assert any("alt — страницы 99 нет в PDF «C РК»" in e for e in errors)
+    assert any("alt — документа «Нет» нет в манифесте" in e for e in errors)
+
+
+def test_alt_only_for_questions_with_an_answer():
+    items = build()
+    trap = next(i for i in items if i["type"] == "trap")
+    trap["alt"] = [{"doc": trap["doc"], "page": 2}]
+
+    assert any("запасные эталоны alt только у вопроса с ответом" in e for e in check(items))
+
+
+def test_references_list_main_and_alt():
+    q = Question(**build()[0] | {"alt": [{"doc": "B РЭ", "page": 3}]})
+
+    assert q.references == [(q.doc, q.page), ("B РЭ", 3)]

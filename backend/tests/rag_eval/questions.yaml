@@ -1085,3 +1085,536 @@ questions:
   type: no_answer
   engine_model: ЗМЗ-40905.10
   split: tune
+- id: x-t-01
+  question: Каким моментом затягивать гайки крепления стартера?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 587
+  split: tune
+  tags:
+  - table
+- id: x-t-02
+  question: Каким моментом затягивать болты крепления воздушного компрессора?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 586
+  split: tune
+  tags:
+  - table
+- id: x-t-03
+  question: Каким моментом затягивать гайку крепления вентилятора?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 587
+  split: control
+  tags:
+  - table
+- id: x-t-04
+  question: Как затягивать болты крепления масляного насоса и какими моментами?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 585
+  split: tune
+  tags:
+  - table
+- id: x-t-05
+  question: Каким моментом затягивать болты крепления топливного насоса высокого давления?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 585
+  split: tune
+  tags:
+  - table
+- id: x-t-06
+  question: Каким моментом затягивать болты крепления картера маховика диаметром 10 мм?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 584
+  split: control
+  tags:
+  - table
+- id: x-t-07
+  question: Каким моментом затягивать болты крепления выпускного коллектора?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 587
+  split: tune
+  tags:
+  - table
+- id: x-t-08
+  question: Каким моментом и на какой угол затягивать болты крепления крышки шатуна?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 584
+  split: tune
+  tags:
+  - table
+- id: x-t-09
+  question: Каким моментом затягивать гайку крепления ступицы шкива водяного насоса?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 287
+  split: control
+  tags:
+  - table
+- id: x-t-10
+  question: Каким моментом затягивать гайки шпилек крепления боковины шкива водяного насоса?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 287
+  split: tune
+  tags:
+  - table
+- id: x-t-11
+  question: Каким моментом затягивать гайки оси шкива натяжного устройства привода компрессора пневмотормозов?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 287
+  split: tune
+  tags:
+  - table
+- id: x-t-12
+  question: Каким моментом затягивать болты крепления картера сцепления к картеру маховика?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 287
+  split: control
+  tags:
+  - table
+- id: x-t-13
+  question: Каким моментом затягивать болты крепления верхней крышки коробки передач?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 287
+  split: tune
+  tags:
+  - table
+- id: x-t-14
+  question: По какому ТУ выпускается охлаждающая жидкость Тосол-А40М?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 100
+  split: tune
+  tags:
+  - table
+- id: x-t-15
+  question: По какому ГОСТ выпускается моторное масло М-10-Г2к?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 95
+  split: control
+  tags:
+  - table
+- id: x-t-16
+  question: Какой тепловой зазор в стыке нижнего компрессионного кольца?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 175
+  split: tune
+  tags:
+  - table
+- id: x-t-17
+  question: Какой тепловой зазор в стыке маслосъёмного кольца?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 175
+  split: tune
+  tags:
+  - table
+- id: x-t-18
+  question: Какой температурный диапазон применения у охлаждающей жидкости ОЖ-65 «Лена»?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 27
+  split: control
+  tags:
+  - table
+- id: x-t-19
+  question: Какая охлаждающая жидкость дублирует ОЖ-40 «Лена»?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 27
+  split: tune
+  tags:
+  - table
+- id: x-t-20
+  question: Какое сопротивление у нового датчика давления масла 23.3829 при давлении 1,5 кгс/см2?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 111
+  split: tune
+  tags:
+  - table
+- id: x-t-21
+  question: Какое сопротивление у нового датчика давления масла 23.3829 при давлении 4,5 кгс/см2?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 111
+  split: control
+  tags:
+  - table
+- id: x-t-22
+  question: Какая масса шатуна 409051.1004045-00 в группе 3?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 174
+  split: tune
+  tags:
+  - table
+- id: x-t-23
+  question: Какая масса шатуна 409051.1004045-00 в группе 1?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 174
+  split: tune
+  tags:
+  - table
+- id: x-t-24
+  question: Какая номинальная масса поршня 40904.1004015-11?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 169
+  split: control
+  tags:
+  - table
+- id: x-t-25
+  question: Какой наружный диаметр у поршневого пальца 406.1004020-05 группы W (белый)?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 171
+  split: tune
+  tags:
+  - table
+- id: x-t-26
+  question: Какой поршень входит в комплект 409040.1064018-41?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 213
+  split: tune
+  tags:
+  - table
+- id: x-t-27
+  question: Какой размер у комплекта 409040.1074018-41?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 214
+  split: control
+  tags:
+  - table
+- id: x-t-28
+  question: Каким моментом затягивать болты крепления масляного насоса?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 231
+  split: tune
+  tags:
+  - table
+- id: x-t-29
+  question: Каким моментом затягивать винты крепления приёмного патрубка масляного насоса?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 231
+  split: tune
+  tags:
+  - table
+- id: x-t-30
+  question: Каким моментом затягивать болты крепления сальникодержателя?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 231
+  split: tune
+  tags:
+  - table
+- id: x-d-01
+  question: 'По руководству по эксплуатации ЯМЗ-236М2: через сколько часов делать ТО-1?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 22
+  split: tune
+  tags:
+  - document
+- id: x-d-02
+  question: 'По руководству по ремонту ЯМЗ-236М2: какой зазор между клапаном и коромыслом?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 12
+  split: tune
+  tags:
+  - document
+- id: x-d-03
+  question: В руководстве по эксплуатации ЯМЗ-236М2 найди момент затяжки гаек шпилек крепления головок цилиндров.
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 23
+  split: control
+  tags:
+  - document
+- id: x-d-04
+  question: В руководстве по ремонту ЯМЗ-236М2 найди момент затяжки колпачковой гайки центробежного маслоочистителя.
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 233
+  split: tune
+  tags:
+  - document
+- id: x-d-05
+  question: 'По руководству по эксплуатации ЯМЗ-236М2: какое масло заливать зимой?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 12
+  split: tune
+  tags:
+  - document
+- id: x-d-06
+  question: 'По руководству по ремонту ЯМЗ-236М2: какое давление в масляной системе на номинальных оборотах?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 12
+  split: control
+  tags:
+  - document
+- id: x-d-07
+  question: 'По руководству по эксплуатации ЯМЗ-236М2: каким должно быть давление масла на прогретом двигателе при 2100 об/мин?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 19
+  split: tune
+  tags:
+  - document
+- id: x-d-08
+  question: 'По руководству по эксплуатации ЯМЗ-536: сколько длится обкатка нового двигателя?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 159
+  split: tune
+  tags:
+  - document
+- id: x-d-09
+  question: 'По руководству по ремонту ЯМЗ-536: какой зазор между траверсой и коромыслом?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 12
+  split: control
+  tags:
+  - document
+- id: x-d-10
+  question: 'По руководству по эксплуатации ЯМЗ-536: в каких пределах рабочая температура охлаждающей жидкости?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 5
+  split: tune
+  tags:
+  - document
+- id: x-d-11
+  question: 'По руководству по ремонту ЯМЗ-536: каким моментом затягивать пробку сливного отверстия масляного картера?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 586
+  split: tune
+  tags:
+  - document
+- id: x-d-12
+  question: 'По руководству по эксплуатации ЯМЗ-536: через сколько часов или километров ТО-2?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 160
+  split: control
+  tags:
+  - document
+- id: x-d-13
+  question: 'По руководству по ремонту ЯМЗ-536: каким предварительным моментом затягивать болты крепления головки цилиндров?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 586
+  split: tune
+  tags:
+  - document
+- id: x-d-14
+  question: 'По руководству по эксплуатации ЯМЗ-536: при каком давлении масла включается сигнал аварийного давления?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 158
+  split: tune
+  tags:
+  - document
+- id: x-d-15
+  question: 'По руководству по ремонту ЯМЗ-536: на сколько допускается изменение зазора привода клапанов после регулировки?'
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 303
+  split: control
+  tags:
+  - document
+- id: x-a-01
+  question: Какой момент затяжки ГБЦ у ЯМЗ-236М2?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 23
+  split: tune
+  tags:
+  - abbreviation
+- id: x-a-02
+  question: Какая температура ОЖ на выходе у ЯМЗ-536?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 5
+  split: tune
+  tags:
+  - abbreviation
+  alt:
+  - doc: ЯМЗ-536 РЭ
+    page: 158
+- id: x-a-03
+  question: Через сколько часов выполняется ТО-2 у ЯМЗ-536?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 160
+  split: tune
+  tags:
+  - abbreviation
+- id: x-a-04
+  question: Сколько литров масла в СС у ЯМЗ-236М2 без радиатора?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 11
+  split: control
+  tags:
+  - abbreviation
+- id: x-a-05
+  question: Какая подача ТНВД у ЯМЗ-236М2 при 1030 об/мин?
+  type: answer
+  kind: norm
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 38
+  split: tune
+  tags:
+  - abbreviation
+- id: x-a-06
+  question: Каким моментом заворачивать пробку слива ОЖ?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 98
+  split: tune
+  tags:
+  - abbreviation
+- id: x-a-07
+  question: Какой осевой зазор КВ с упорными полушайбами?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 166
+  split: control
+  tags:
+  - abbreviation
+- id: x-a-08
+  question: Каким моментом затягивать болты крышек коренных подшипников КВ?
+  type: answer
+  kind: norm
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 164
+  split: tune
+  tags:
+  - abbreviation

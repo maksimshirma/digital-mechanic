@@ -6,7 +6,7 @@ from app.adapters.vehicles import VehicleCard
 from app.agent.assembly import system_prompt
 from app.agent.context import SessionFacts, build_context
 from app.agent.loop import AgentLoop, Llm
-from app.agent.manual_search import SEARCH_MANUAL
+from app.agent.manual_search import search_manual_tool
 from app.agent.search import ManualSearch
 from app.agent.tools import ToolContext, ToolRegistry
 from app.config.agent import AgentConfig
@@ -102,14 +102,14 @@ class AnswerRunner:
         )
         loop = AgentLoop(
             self._llm,
-            ToolRegistry([SEARCH_MANUAL], context),
+            ToolRegistry([search_manual_tool(self._search.documents(card.engine_model))], context),
             self._config.max_steps,
             self._texts["agent.step_limit"],
         )
         messages = build_context(
             self._prompt,
             self._texts,
-            SessionFacts(card=card),
+            SessionFacts(card=card, documents=tuple(self._search.documents(card.engine_model))),
             date.today(),
             [],
             {"role": "user", "content": question.question},

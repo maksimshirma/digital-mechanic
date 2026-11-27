@@ -1,4 +1,5 @@
 from app.rag.pages import Page
+from app.rag.tables import TableContext, table_texts
 from app.rag.types import Chunk
 
 CHUNK_WORDS = 150
@@ -18,21 +19,30 @@ def _windows(words: list[str]) -> list[list[str]]:
 
 
 def chunk_page(
-    page: Page, document_id: str, engine_models: tuple[str, ...], section: str = ""
+    page: Page,
+    document_id: str,
+    engine_models: tuple[str, ...],
+    section: str = "",
+    tables: list[str] | None = None,
 ) -> list[Chunk]:
     """Фрагменты одной страницы: текст окнами, каждая таблица целиком одним фрагментом."""
 
-    def make(text: str) -> Chunk:
+    def make(text: str, is_table: bool = False) -> Chunk:
         return Chunk(
             text=text,
             document_id=document_id,
             page=page.number,
             section=section,
             engine_models=engine_models,
+            is_table=is_table,
         )
 
     chunks = [make(" ".join(window)) for window in _windows(page.text.split())]
-    chunks.extend(make(table) for table in page.tables)
+    if tables is None:
+        tables = [
+            text for table in page.tables for text in table_texts(table, None, page.number)[0]
+        ]
+    chunks.extend(make(text, is_table=True) for text in tables)
     return chunks
 
 
@@ -44,8 +54,14 @@ def chunk_pages(
 ) -> list[Chunk]:
     """Фрагмент не пересекает границу страницы: каждая страница режется отдельно."""
     sections = sections or {}
-    return [
-        c
-        for page in pages
-        for c in chunk_page(page, document_id, engine_models, sections.get(page.number, ""))
-    ]
+    chunks: list[Chunk] = []
+    context: TableContext | None = None
+    for page in pages:
+        texts: list[str] = []
+        for table in page.tables:
+            table_chunks, context = table_texts(table, context, page.number)
+            texts += table_chunks
+        chunks += chunk_page(
+            page, document_id, engine_models, sections.get(page.number, ""), tables=texts
+        )
+    return chunks

@@ -1,7 +1,7 @@
 import hashlib
 import logging
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +9,7 @@ import numpy as np
 from app.config.manuals import ManualEntry, ManualsConfig
 from app.config.paths import PROJECT_ROOT
 from app.rag.embeddings import Embedder
-from app.rag.parsing import parse_pdf
+from app.rag.parsing import PARSE_VERSION, parse_pdf
 from app.rag.store import IndexStore
 
 log = logging.getLogger(__name__)
@@ -45,6 +45,12 @@ def starter_document_id(file: str) -> str:
     return "starter-" + hashlib.sha1(file.encode("utf-8")).hexdigest()[:10]
 
 
+def chunk_context(title: str, section: str) -> str:
+    return " ".join(
+        part for part in (f"{title}." if title else "", f"{section}." if section else "") if part
+    )
+
+
 def index_pdf(
     path: Path,
     document_id: str,
@@ -52,16 +58,31 @@ def index_pdf(
     store: IndexStore,
     embedder: Embedder,
     dirs: DataDirs,
+    title: str = "",
 ) -> int:
-    """Разбирает PDF, считает эмбеддинги и кладёт документ в индекс; возвращает число фрагментов."""
-    chunks = parse_pdf(path, document_id, engine_models, dirs.figures / document_id)
+    """Разбирает PDF, считает эмбеддинги и кладёт документ в индекс; возвращает число фрагментов.
+
+    `title` — название документа: «<название>. <раздел>.» приписывается к тексту фрагмента для
+    эмбеддинга и поиска по словам.
+    """
+    chunks = [
+        replace(c, context=chunk_context(title, c.section))
+        for c in parse_pdf(path, document_id, engine_models, dirs.figures / document_id)
+    ]
     if not chunks:
         return 0
     vectors = []
     for start in range(0, len(chunks), EMBED_BATCH):
-        batch = [c.text for c in chunks[start : start + EMBED_BATCH]]
+        batch = [c.search_text for c in chunks[start : start + EMBED_BATCH]]
         vectors.extend(embedder.embed_passages(batch))
-    store.add_document(chunks, np.vstack(vectors))
+    # Сначала разбор и эмбеддинги, потом замена: упавший разбор не стирает прежние фрагменты
+    archived = store.is_archived(
+        document_id
+    )  # замена не должна возвращать архивный документ в поиск
+    store.remove_document(document_id)
+    store.add_document(chunks, np.vstack(vectors), PARSE_VERSION)
+    if archived:
+        store.set_archived(document_id, True)
     return len(chunks)
 
 
@@ -96,13 +117,15 @@ def build_starter_index(
     built = []
     for entry in manuals.manuals:
         document_id = starter_document_id(entry.file)
-        if store.has_document(document_id):
+        if store.has_document(document_id) and store.document_version(document_id) == PARSE_VERSION:
             continue
         path = stage_manual(entry, source_dir, dirs)
         if path is None:
             continue
         try:
-            index_pdf(path, document_id, tuple(entry.engine_models), store, embedder, dirs)
+            index_pdf(
+                path, document_id, tuple(entry.engine_models), store, embedder, dirs, entry.title
+            )
         except Exception:
             log.exception("стартовое руководство не проиндексировано: %s", entry.file)
             continue

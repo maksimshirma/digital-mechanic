@@ -34,6 +34,7 @@ class SessionFacts:
     check: dict | None = None
     scenario: ScenarioResult | None = None
     draft: dict | None = None
+    documents: tuple[str, ...] = ()  # руководства двигателя ТС: значения аргумента document
 
 
 def load_facts(db: Session, session_id: int, card: VehicleCard) -> SessionFacts:
@@ -79,6 +80,11 @@ def facts_text(facts: SessionFacts, today: date, texts: dict[str, str]) -> str:
         f"ТС: {card.vehicle_id}, {card.make} {card.model or ''}".rstrip()
         + f", {card.vehicle_type}, двигатель {card.engine_model}, топливо {card.fuel}",
     ]
+    if facts.documents:
+        lines.append(
+            "Руководства двигателя этого ТС (название — в аргумент document поиска): "
+            + "; ".join(facts.documents)
+        )
     if facts.check is not None:
         ml = {key: facts.check.get(key) for key in ML_FIELDS}
         lines.append(f"Последняя валидная проверка: {json.dumps(ml, ensure_ascii=False)}")

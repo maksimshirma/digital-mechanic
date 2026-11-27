@@ -18,6 +18,7 @@ from app.config.manuals import ManualsConfig
 from app.db.models import Document, DocumentCitation, DocumentStatus
 from app.rag.embeddings import Embedder
 from app.rag.pages import NoTextLayerError
+from app.rag.parsing import PARSE_VERSION
 from app.rag.starter import DataDirs, index_pdf, stage_manual, starter_document_id
 from app.rag.store import IndexStore
 
@@ -195,8 +196,9 @@ class DocumentLibrary:
             document = db.get(Document, document_id)
             path = self._dirs.root / document.file_path
             models = tuple(document.engine_models)
+            title = document.title
         try:
-            index_pdf(path, document_id, models, self._store, self._embedder, self._dirs)
+            index_pdf(path, document_id, models, self._store, self._embedder, self._dirs, title)
         except NoTextLayerError as error:
             self._fail(document_id, str(error))
         except Exception:
@@ -251,7 +253,7 @@ class DocumentLibrary:
                         )
                     )
                     db.commit()
-            if not self._store.has_document(document_id):
+            if not self._is_current(document_id):
                 try:
                     index_pdf(
                         path,
@@ -260,6 +262,7 @@ class DocumentLibrary:
                         self._store,
                         self._embedder,
                         self._dirs,
+                        entry.title,
                     )
                 except Exception:
                     log.exception("стартовое руководство не проиндексировано: %s", entry.file)
@@ -267,6 +270,40 @@ class DocumentLibrary:
             with self._session_factory() as db:
                 db.get(Document, document_id).status = DocumentStatus.READY
                 db.commit()
+
+    def _is_current(self, document_id: str) -> bool:
+        """Документ в индексе разобран текущей версией разбора."""
+        return (
+            self._store.has_document(document_id)
+            and self._store.document_version(document_id) == PARSE_VERSION
+        )
+
+    def start_reindex(self) -> None:
+        """Ставит в очередь пересборку загруженных документов, разобранных старой версией разбора.
+
+        Пока документ ждёт пересборки, он остаётся готовым и находится прежними фрагментами.
+        Ошибка пересборки оставляет прежние фрагменты: следующий старт попробует снова.
+        """
+        self._queue.put(self._reindex_outdated)
+
+    def _reindex_outdated(self) -> None:
+        with self._session_factory() as db:
+            outdated = [
+                (d.id, self._dirs.root / d.file_path, tuple(d.engine_models), d.title)
+                for d in db.scalars(
+                    select(Document).where(
+                        Document.status == DocumentStatus.READY, Document.is_starter.is_(False)
+                    )
+                )
+                if not self._is_current(d.id)
+            ]
+        for document_id, path, models, title in outdated:
+            if not path.is_file():
+                continue
+            try:
+                index_pdf(path, document_id, models, self._store, self._embedder, self._dirs, title)
+            except Exception:
+                log.exception("пересборка документа не удалась: %s", document_id)
 
     # --- архив, удаление, очистка ---------------------------------------------------------
 

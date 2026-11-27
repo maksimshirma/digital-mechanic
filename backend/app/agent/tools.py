@@ -137,8 +137,7 @@ def _error(message: str, hint: str) -> Observation:
 def build_registry(context: ToolContext) -> ToolRegistry:
     from app.agent.diagnostics import DIAGNOSTICS
     from app.agent.draft import ticket_draft_tool
-    from app.agent.manual_search import SEARCH_MANUAL
+    from app.agent.manual_search import search_manual_tool
 
-    return ToolRegistry(
-        [DIAGNOSTICS, SEARCH_MANUAL, ticket_draft_tool(context.ticket_template)], context
-    )
+    search = search_manual_tool(context.search.documents(context.card.engine_model))
+    return ToolRegistry([DIAGNOSTICS, search, ticket_draft_tool(context.ticket_template)], context)

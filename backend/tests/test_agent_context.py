@@ -204,3 +204,21 @@ def test_observations_of_current_cycle_stay_in_the_loop(tmp_path):
     second = llm.requests[1][0]
     assert any(m["role"] == "tool" and "passages" in m["content"] for m in second)
     engine.dispose()
+
+
+def test_facts_list_the_manuals_of_the_engine_for_the_document_argument():
+    from datetime import date
+
+    from app.agent.context import SessionFacts, facts_text
+    from tests.rules_fixtures import DIESEL_236
+
+    text = facts_text(
+        SessionFacts(card=DIESEL_236, documents=("ЯМЗ-236М2 РЭ", "ЯМЗ-236М2 РК")),
+        date(2026, 1, 1),
+        {},
+    )
+
+    assert "аргумент document поиска): ЯМЗ-236М2 РЭ; ЯМЗ-236М2 РК" in text
+    assert "аргумент document" not in facts_text(
+        SessionFacts(card=DIESEL_236), date(2026, 1, 1), {}
+    )

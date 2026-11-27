@@ -32,6 +32,14 @@ def render_report(reports: list[SplitReport], params: dict[str, str], when: date
             "| Метрика | Значение |",
             "|---|---|",
             f"| recall@{m.k} (вопросы с ответом) | {_ratio(m.hits, m.answered)} |",
+            *(
+                [
+                    f"| recall@{m.k} на табличных вопросах "
+                    f"| {_ratio(m.table_hits, m.table_answered)} |"
+                ]
+                if m.table_answered
+                else []
+            ),
             f"| пустая выдача на ловушках | {_ratio(m.traps_empty, m.traps)} |",
             f"| пустая выдача на вопросах без ответа | {_ratio(m.no_answer_empty, m.no_answer)} |",
             f"| фрагменты чужого двигателя | {m.foreign_passages} |",
@@ -48,6 +56,14 @@ def _answer_rows(a: AnswerMetrics) -> list[str]:
         f"| refusal (ловушки и вопросы без ответа) | {_ratio(a.refused, a.must_refuse)} |",
         f"| ложные отказы (на вопросах с ответом) | {_ratio(a.false_refusals, a.answerable)} |",
         f"| ссылки на руководство чужого двигателя | {a.foreign_references} |",
+        *(
+            [
+                "| ответ по запрошенному руководству | "
+                f"{_ratio(a.document_used, a.document_questions)} |"
+            ]
+            if a.document_questions
+            else []
+        ),
         f"| сбои агента или судьи | {a.errors} из {a.questions} |",
         f"| токены агента (вход / выход) | {a.prompt_tokens} / {a.completion_tokens} |",
     ]

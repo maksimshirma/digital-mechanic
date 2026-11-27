@@ -26,3 +26,10 @@ class Chunk:
     section: str  # может быть пустым
     engine_models: tuple[str, ...]
     figures: tuple[Figure, ...] = field(default=())
+    is_table: bool = False
+    context: str = ""  # «<документ>. <раздел>.»: только для поиска, агенту не показывается
+
+    @property
+    def search_text(self) -> str:
+        """Текст для эмбеддинга и поиска по словам: контекст документа и раздела плюс сам текст."""
+        return f"{self.context}\n{self.text}" if self.context else self.text

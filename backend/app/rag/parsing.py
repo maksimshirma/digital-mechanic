@@ -6,6 +6,9 @@ from app.rag.pages import read_pages
 from app.rag.sections import resolve_sections
 from app.rag.types import Chunk
 
+# Версия разбора: растёт при изменении разбора и нарезки; индекс с другой версией пересобирается
+PARSE_VERSION = 5
+
 
 def parse_pdf(
     path: Path, document_id: str, engine_models: tuple[str, ...], figures_dir: Path

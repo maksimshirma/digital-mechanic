@@ -73,7 +73,11 @@ def build_agent(
         # Факты читаются на каждом сообщении: сценарий и черновик могли измениться
         with tool_context.session_factory() as db:
             facts = load_facts(db, tool_context.session_id, tool_context.card)
-        return build_context(prompt, texts, facts, today(), history, user_message)
+        return build_context(prompt, texts, with_documents(facts), today(), history, user_message)
+
+    def with_documents(facts):
+        titles = tool_context.search.documents(tool_context.card.engine_model)
+        return replace(facts, documents=tuple(titles))
 
     async def finalize_button(result: AgentResult) -> AgentResult:
         with tool_context.session_factory() as db:

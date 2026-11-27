@@ -89,9 +89,14 @@ class FakeSearch:
     def __init__(self, passages: list[Passage] | None = None) -> None:
         self.passages = passages if passages is not None else [Passage("ЯМЗ-236М2", 12, "текст")]
         self.queries: list[tuple[str, str]] = []
+        self.documents_asked: list[str | None] = []
 
-    def search(self, engine_model: str, query: str) -> list[Passage]:
+    def documents(self, engine_model: str) -> list[str]:
+        return ["ЯМЗ-236М2", "ЯМЗ-236М2 РК"]
+
+    def search(self, engine_model: str, query: str, document: str | None = None) -> list[Passage]:
         self.queries.append((engine_model, query))
+        self.documents_asked.append(document)
         return self.passages
 
 
