@@ -24,6 +24,7 @@ from app.config.fleet_groups import FleetGroupsConfig
 from app.config.limits import LimitsConfig
 from app.config.loader import load_config
 from app.config.manuals import ManualsConfig, RagConfig, check_manual_models
+from app.config.plain_language import PlainLanguageConfig
 from app.config.scenarios import ScenariosConfig
 from app.config.ticket_template import TicketTemplate
 from app.config.units import UnitsConfig
@@ -98,6 +99,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.limits = config.file("limits.yaml", LimitsConfig)
     app.state.ledger = SpendLedger(session_factory, app.state.limits)
     app.state.agent_config = config.file("agent.yaml", AgentConfig)
+    app.state.plain_language = config.file("plain-language.yaml", PlainLanguageConfig)
     app.state.ticket_template = config.file("ticket-template.yaml", TicketTemplate)
     app.state.unit_table = UnitTable(config.file("units.yaml", UnitsConfig))
     app.state.llm, llm_http = build_llm_client(config.settings, config.texts)

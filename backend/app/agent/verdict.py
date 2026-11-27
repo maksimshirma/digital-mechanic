@@ -8,6 +8,8 @@ from app.adapters.result import FailureScenario
 from app.agent.context import SessionFacts
 from app.agent.kind import Kind, verdict_kind
 from app.agent.loop import AgentResult, Llm
+from app.agent.plain import clean_blocks, clean_codes, fit_limits, over_limits
+from app.config.plain_language import PlainLanguageConfig
 from app.hooks.response import ResponseHook, cited_text, observations, step_fragments
 
 Status = Literal["green", "yellow", "red", "gray"]
@@ -143,6 +145,7 @@ def make_verdict(
     facts: SessionFacts | None = None,
     hook: ResponseHook | None = None,
     fixes: list[str] | None = None,
+    plain: PlainLanguageConfig | None = None,
 ) -> Verdict:
     """Вердикт из ответа модели и результатов цикла.
 
@@ -155,6 +158,9 @@ def make_verdict(
     не поднимается, а исправляется: ссылки вне выдачи удаляются, нарушившее поле заменяется
     на «данных недостаточно», отклонение без ссылок становится «данных недостаточно»;
     что исправлено, дописывается в `fixes`.
+
+    Коды `S..` и `F..` из текстов вырезает код сам. С `plain` превышение пределов длины —
+    ответ не по схеме; с `fixes` лишнее отбрасывается.
     """
     found = observations(new_messages)
     diagnostics = next((o for o in reversed(found) if "constraints" in o), None)
@@ -173,6 +179,16 @@ def make_verdict(
     kind = verdict_kind(scenario["scenario"], ml.get("status"))
     no_data = texts["verdict.no_data"]
     blocks = parse_blocks(text, kind)
+    names = text_fields(blocks)
+    blocks = clean_blocks(blocks, names, texts)
+    if plain is not None and (long := over_limits(blocks, names, plain)):
+        if fixes is None:
+            raise InvalidVerdict(
+                f"слишком длинные поля: {', '.join(long)}; "
+                f"не больше {plain.max_items} пунктов по {plain.max_item_length} символов"
+            )
+        blocks = fit_limits(blocks, long, plain)
+        fixes.append(f"сокращены поля: {', '.join(long)}")
     fragments = step_fragments(new_messages)
     if hasattr(blocks, "sources"):
         seen = {(f.document, f.page) for f in fragments}
@@ -210,6 +226,7 @@ def _code_block(kind: Kind, scenario: dict, ml: dict, texts: dict[str, str]) -> 
         title = ml.get("anomaly_title") or texts.get(f"fault.{ml.get('anomaly_type')}")
     # У сбоя проверки заключения нет, а с ним и уверенности
     confidence = ml.get("confidence") if kind != "failed" else None
+    title = clean_codes(title, texts) if title else None
     headline = texts[f"verdict.headline.{kind}{'' if kind != 'anomaly' or title else '_untitled'}"]
     return CodeBlock(
         kind=kind,
@@ -261,6 +278,7 @@ async def finalize_verdict(
     texts: dict[str, str],
     facts: SessionFacts | None = None,
     hook: ResponseHook | None = None,
+    plain: PlainLanguageConfig | None = None,
 ) -> AgentResult:
     """Ответ цикла на кнопку становится вердиктом; невалидный ответ модель исправляет один раз.
 
@@ -269,7 +287,7 @@ async def finalize_verdict(
     после неудачного исправления — `VerdictRejected`. Документы ссылок идут в цитаты сессии.
     """
     try:
-        verdict = make_verdict(result.text, result.new_messages, texts, facts, hook)
+        verdict = make_verdict(result.text, result.new_messages, texts, facts, hook, plain=plain)
     except InvalidVerdict as problem:
         if hook is not None and isinstance(problem, HookViolation):
             hook.alerts.hook_denied(f"Вердикт не прошёл хук: {problem}")
@@ -281,7 +299,7 @@ async def finalize_verdict(
         text = (reply.message.get("content") or "").strip()
         fixes: list[str] = []
         try:
-            verdict = make_verdict(text, result.new_messages, texts, facts, hook, fixes)
+            verdict = make_verdict(text, result.new_messages, texts, facts, hook, fixes, plain)
         except InvalidVerdict:
             raise VerdictRejected(texts["agent.verdict_invalid"]) from None
         if fixes and hook is not None:

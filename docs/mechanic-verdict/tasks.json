@@ -96,7 +96,7 @@
         "Правило промпта: короткие фразы, термин в скобках с пояснением",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3"
       ]
@@ -113,7 +113,7 @@
         "S.. и F.. остаются в журнале и БД",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T3",
         "T6"
