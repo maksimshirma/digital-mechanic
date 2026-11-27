@@ -36,6 +36,7 @@ from app.library.files import router as files_router
 from app.library.service import DocumentLibrary
 from app.llm.factory import build_llm_client
 from app.logging_setup import add_request_logging, configure_logging
+from app.mechanic.api import router as mechanic_router
 from app.rag.embeddings import SentenceTransformerEmbedder
 from app.rag.starter import DataDirs
 from app.rag.store import NumpyBm25Store
@@ -133,6 +134,7 @@ protected.include_router(tickets_router)
 protected.include_router(library_router)
 protected.include_router(files_router)
 protected.include_router(spend_router)
+protected.include_router(mechanic_router)
 api.include_router(protected)
 app.include_router(api)
 add_request_logging(app)

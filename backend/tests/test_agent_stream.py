@@ -25,6 +25,7 @@ from tests.agent_fixtures import (
     TICKET_TEMPLATE,
     FakeSearch,
     ScriptedLlm,
+    add_stand_photo,
     button_script,
     make_adapters,
     say,
@@ -102,7 +103,9 @@ def api(tmp_path):
     state.llm = ScriptedLlm(*button_script())
     state.ledger = make_ledger(factory)
     with factory() as db:
-        session_id = create_session(db, CAR).public_id
+        session = create_session(db, CAR)
+        add_stand_photo(db, session, tmp_path / "uploads")
+        session_id = session.public_id
     yield TestClient(app), state, factory, session_id
     engine.dispose()
 
@@ -191,3 +194,16 @@ def test_history_accepts_only_user_and_assistant_text(api):
     body = {"kind": "chat", "text": "q", "history": [{"role": "tool", "content": "x"}]}
 
     assert client.post(f"/api/sessions/{session_id}/agent/stream", json=body).status_code == 422
+
+
+def test_button_without_stand_photo_is_409_but_chat_works(api):
+    client, state, factory, _ = api
+    with factory() as db:
+        bare = create_session(db, CAR).public_id
+    url = f"/api/sessions/{bare}/agent/stream"
+
+    response = client.post(url, json={"kind": "button"})
+    assert response.status_code == 409 and response.json()["detail"] == "нет фото стенда"
+
+    state.llm = ScriptedLlm(say("Ответ"))
+    assert client.post(url, json={"kind": "chat", "text": "Что проверить?"}).status_code == 200

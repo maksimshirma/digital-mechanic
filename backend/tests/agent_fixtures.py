@@ -194,3 +194,11 @@ def button_script(final: str = VERDICT_JSON) -> list[dict]:
         calls(tool_call("c2", "search_manual", query="F08")),
         say(final),
     ]
+
+
+def add_stand_photo(db, session, uploads_dir) -> None:
+    """Фото стенда в сессии: без него кнопка агента отвечает 409."""
+    from app.db.models import PhotoKind
+    from app.db.photos import save_photo
+
+    save_photo(db, session, PhotoKind.STAND, b"jpeg", "stand.jpg", uploads_dir)

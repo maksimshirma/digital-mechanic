@@ -11,6 +11,7 @@ from app.adapters.assembly import Adapters
 from app.adapters.vehicles import VehicleCard
 from app.agent.search import ManualSearch
 from app.config.ticket_template import TicketTemplate
+from app.db.history_import import RecordedCheck
 from app.rules.engine import ScenarioEngine
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,8 @@ class ToolContext:
     search: ManualSearch
     texts: dict[str, str]
     ticket_template: TicketTemplate
+    # Проверка, выбранная механиком в демо-режиме; без неё проверку выдаёт заглушка поста
+    manual_check: RecordedCheck | None = None
 
 
 @dataclass(frozen=True)

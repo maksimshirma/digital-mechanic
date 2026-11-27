@@ -32,6 +32,19 @@ LIBRARY_WRITES = [
 ]
 
 
+MECHANIC_PATHS = [
+    ("get", "/api/vehicles"),
+    ("post", "/api/sessions"),
+    ("get", "/api/vehicles/M333YK47/history"),
+    ("post", "/api/sessions/DS-000001/complete"),
+    ("post", "/api/sessions/DS-000001/stand-photo"),
+    ("get", "/api/demo"),
+    ("put", "/api/demo"),
+    ("get", "/api/vehicles/M333YK47/demo-checks"),
+    ("post", "/api/vehicles/M333YK47/reset-progress"),
+]
+
+
 def login(client, code):
     assert client.post("/api/auth/login", json={"code": code}).status_code == 204
 
@@ -51,6 +64,7 @@ def test_health_and_auth_paths_are_open(strict_access):
         ("get", "/api/figures/F1"),
         ("post", "/api/sessions/DS-000001/agent/stream"),
         ("post", "/api/plate/recognize"),
+        *MECHANIC_PATHS,
         *LIBRARY_WRITES,
     ],
 )
@@ -86,3 +100,11 @@ def test_chief_code_raises_role_without_logout(strict_access):
 
     assert strict_access.get("/api/auth/me").json() == {"role": "chief"}
     assert strict_access.post("/api/library/documents/D1/archive").status_code == 404
+
+
+def test_mechanic_paths_need_no_chief_role():
+    from app.access.guard import require_chief
+    from app.mechanic.api import router
+
+    for route in router.routes:
+        assert all(d.call is not require_chief for d in route.dependant.dependencies), route.path

@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.adapters.demo import DemoModeDisabled
 from app.agent.assembly import build_agent
 from app.agent.images import InvalidImage, validate_images
 from app.agent.plate_recognition import recognize_plate
@@ -18,6 +19,7 @@ from app.journal.recorder import JournalRecorder
 from app.journal.services import JournaledMl, JournaledToir
 from app.llm.client import LlmUnavailable
 from app.llm.types import LlmError
+from app.mechanic.api import has_stand_photo, vehicle_json
 from app.spend.cutoff import LIMIT_REASON, limit_exceeded, limit_stream
 from app.spend.metered import MeteredLlm, MeteredMl
 
@@ -34,9 +36,12 @@ class AgentRequest(BaseModel):
     text: str = Field(default="", description="Вопрос механика; для кнопки не нужен")
     history: list[HistoryMessage] = []
     images: list[str] = Field(default=[], description="Фото вопроса: data URL, JPEG или PNG")
+    demo_check: str | None = Field(
+        default=None, description="Демо-режим: `session_id` выбранной записанной проверки ТС"
+    )
 
 
-def build_session_agent(state, session_db_id: int, card):
+def build_session_agent(state, session_db_id: int, card, manual_check=None):
     """Агент одной сессии: журнал, адаптеры с записью вызовов и всё, что нужно инструментам."""
     journal = JournalRecorder(
         state.session_factory, session_db_id, state.journal_secrets, state.limits
@@ -55,6 +60,7 @@ def build_session_agent(state, session_db_id: int, card):
         search=getattr(state, "manual_search", UnavailableSearch()),
         texts=state.texts,
         ticket_template=state.ticket_template,
+        manual_check=manual_check,
     )
     return build_agent(
         llm=MeteredLlm(state.llm, state.ledger, session_id=session_db_id),
@@ -65,6 +71,20 @@ def build_session_agent(state, session_db_id: int, card):
         units=getattr(state, "unit_table", None),
         alerts=JournalAlerts(journal),
     )
+
+
+def _manual_check(state, body: AgentRequest, vehicle_id: str):
+    """Выбранная в демо проверка: демо выключено — 409, у ТС такой проверки нет — 422."""
+    if body.demo_check is None:
+        return None
+    if body.kind != "button":
+        raise HTTPException(422, "проверка выбирается только для кнопки")
+    try:
+        return state.demo.pick(vehicle_id, body.demo_check)
+    except DemoModeDisabled as error:
+        raise HTTPException(409, str(error)) from None
+    except LookupError as error:
+        raise HTTPException(422, str(error)) from None
 
 
 @router.post("/sessions/{session_id}/agent/stream")
@@ -78,6 +98,7 @@ async def agent_stream(session_id: str, body: AgentRequest, request: Request):
             raise HTTPException(404, "сессия не найдена")
         if session.status != SessionStatus.ACTIVE:
             raise HTTPException(409, "сессия завершена")
+        stand_photo = has_stand_photo(db, session)
         card = state.adapters.registry.card(session.vehicle_id)
         db_id = session.id
     if card is None:
@@ -90,12 +111,15 @@ async def agent_stream(session_id: str, body: AgentRequest, request: Request):
         images = validate_images(body.images)
     except InvalidImage as error:
         raise HTTPException(422, str(error)) from None
+    if body.kind == "button" and not stand_photo:
+        raise HTTPException(409, "нет фото стенда")
+    manual_check = _manual_check(state, body, card.vehicle_id)
     sse_headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     if limit_exceeded(state.ledger):
         return StreamingResponse(
             limit_stream(state.texts), media_type="text/event-stream", headers=sse_headers
         )
-    agent = build_session_agent(state, db_id, card)
+    agent = build_session_agent(state, db_id, card, manual_check)
     history = [message.model_dump() for message in body.history]
 
     async def run(emit):
@@ -114,16 +138,6 @@ class PlateRequest(BaseModel):
     image: str = Field(description="Фото номера: data URL, JPEG или PNG")
 
 
-def _vehicle(card) -> dict:
-    return {
-        "vehicle_id": card.vehicle_id,
-        "garage_no": card.garage_no,
-        "make": card.make,
-        "model": card.model,
-        "engine_model": card.engine_model,
-    }
-
-
 @router.post("/plate/recognize")
 async def recognize(body: PlateRequest, request: Request) -> dict:
     """Госномер по фото. Сессию не создаёт: ТС подтверждает механик, при неудаче — список."""
@@ -138,7 +152,7 @@ async def recognize(body: PlateRequest, request: Request) -> dict:
             "status": "choose_from_list",
             "reason": LIMIT_REASON,
             "plate": None,
-            "vehicles": [_vehicle(card) for card in cards],
+            "vehicles": [vehicle_json(card) for card in cards],
         }
     try:
         result = await recognize_plate(
@@ -148,10 +162,10 @@ async def recognize(body: PlateRequest, request: Request) -> dict:
         message = getattr(error, "message", state.texts["llm.unavailable"])
         raise HTTPException(503, message) from None
     if result.status == "candidate":
-        return {"status": "candidate", "plate": result.plate, "vehicle": _vehicle(result.card)}
+        return {"status": "candidate", "plate": result.plate, "vehicle": vehicle_json(result.card)}
     return {
         "status": "choose_from_list",
         "reason": result.status,
         "plate": result.plate,
-        "vehicles": [_vehicle(card) for card in cards],
+        "vehicles": [vehicle_json(card) for card in cards],
     }
