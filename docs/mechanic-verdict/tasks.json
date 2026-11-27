@@ -61,7 +61,7 @@
         "Рекомендации по эксплуатации без ответа в руководстве — «данных недостаточно»",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2",
         "T3"
@@ -79,7 +79,7 @@
         "Нарушение хука заменяет ответ чата на «данных недостаточно»",
         "Проверки бэкенда зелёные: uv run pytest, uv run ruff check, uv run ruff format --check"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T4"
       ]

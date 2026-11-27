@@ -305,3 +305,11 @@ def test_model_sees_the_kind_in_constraints_of_session_facts():
     text = facts_text(facts, date(2026, 1, 1), TEXTS)
 
     assert '"kind": "anomaly"' in text and "S11" not in text
+
+
+def test_usage_without_an_answer_in_the_manual_says_there_is_no_data():
+    text = json.loads(VERDICT_JSON) | {"usage": []}
+
+    result = verdict(json.dumps(text))
+
+    assert result.agent.usage == [TEXTS["verdict.no_data"]]

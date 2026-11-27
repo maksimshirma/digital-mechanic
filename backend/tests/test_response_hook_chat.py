@@ -73,8 +73,20 @@ def test_number_with_unit_but_no_references_is_a_violation():
     assert [str(q) for q in check("Давление 0,5 МПа").bad_numbers] == ["0.5 МПа"]
 
 
-def test_answer_without_references_and_unit_numbers_passes():
-    assert check("Проверьте форсунки, шаг 3, код F08.").ok
+def test_answer_without_found_fragments_needs_no_reference():
+    assert check("Проверьте форсунки, шаг 3, код F08.", fragments=[]).ok
+
+
+def test_answer_with_a_fact_from_the_manual_needs_a_reference():
+    result = check("Проверьте форсунки, шаг 3, код F08.")
+
+    assert result.missing_reference and not result.ok
+    assert "без ссылки" in result.problem()
+
+
+@pytest.mark.parametrize("text", ["В базе нет информации, рекомендую дефектовку.", INSUFFICIENT])
+def test_no_information_answer_needs_no_reference(text):
+    assert check(text).ok
 
 
 def test_number_must_be_in_the_cited_page_not_in_other_pages():
