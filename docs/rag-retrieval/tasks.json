@@ -14,7 +14,7 @@
         "Тесты pytest покрывают критерии задачи",
         "`uv run pytest`, `uv run ruff check` и `uv run ruff format --check` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -30,7 +30,7 @@
         "Тесты pytest покрывают критерии задачи",
         "`uv run pytest`, `uv run ruff check` и `uv run ruff format --check` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1"
       ]
@@ -46,7 +46,7 @@
         "Тесты pytest покрывают критерии задачи",
         "`uv run pytest`, `uv run ruff check` и `uv run ruff format --check` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -63,7 +63,7 @@
         "Тесты pytest покрывают критерии задачи",
         "`uv run pytest`, `uv run ruff check` и `uv run ruff format --check` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": []
     },
     {
@@ -77,7 +77,7 @@
         "`split` зафиксирован стратифицированно, валидатор T4 проходит",
         "Пользователь проверил 30 вопросов, по 10 каждого вида; забракованные заменены в тот же `split`"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T4"
       ]
@@ -94,7 +94,7 @@
         "Тесты pytest покрывают критерии задачи",
         "`uv run pytest`, `uv run ruff check` и `uv run ruff format --check` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T1",
         "T4"
@@ -115,7 +115,7 @@
         "Тесты pytest покрывают критерии задачи",
         "`uv run pytest`, `uv run ruff check` и `uv run ruff format --check` проходят"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T2",
         "T6"
@@ -131,7 +131,7 @@
         "Прогон на `control` выполнен, отчёт сохранён",
         "Отчёт сверен с целями: recall@5 ≥ 0.8, refusal ≥ 0.9, ноль ссылок на чужой двигатель, correctness ≥ 0.9, faithfulness ≥ 0.95"
       ],
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "T5",
         "T7"
