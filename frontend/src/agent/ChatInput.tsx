@@ -9,6 +9,8 @@ import { parseVoice, type Recognizer } from '../voice/recognizer.ts'
 import { VoiceButton } from '../voice/VoiceButton.tsx'
 
 export const MAX_PHOTOS = 3
+// Крупнее стандартных 24 px, как у кнопки голоса
+const ICON_SIZE = 30
 
 type Props = {
   disabled: boolean
@@ -73,9 +75,10 @@ export function ChatInput({ disabled, text, onText, onSend, recognizer }: Props)
         <IconButton
           component="label"
           aria-label={t('chat.attach')}
+          size="large"
           disabled={disabled || images.length >= MAX_PHOTOS}
         >
-          <AddPhotoAlternateIcon />
+          <AddPhotoAlternateIcon sx={{ fontSize: ICON_SIZE }} />
           <input hidden type="file" accept="image/*" multiple onChange={(event) => void attach(event)} />
         </IconButton>
         <VoiceButton recognizer={recognizer} disabled={disabled} onPhrase={phrase} />

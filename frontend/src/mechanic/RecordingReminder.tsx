@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 type Props = { open: boolean; onReady: () => void; onCancel: () => void }
 
-// Схема: машина сбоку, под моторным отсеком (слева) телефон микрофоном вверх
+// Схема: машина сбоку, под моторным отсеком (слева) стенд
 function EngineDiagram({ label }: { label: string }) {
   return (
     <Box component="svg" role="img" aria-label={label} viewBox="0 0 240 110" sx={{ width: '100%', maxHeight: 160 }}>
@@ -23,7 +23,7 @@ function EngineDiagram({ label }: { label: string }) {
   )
 }
 
-// Напоминание перед каждой записью: холостой ход и положение телефона
+// Напоминание перед каждой записью: холостой ход, стенд под моторным отсеком
 export function RecordingReminder({ open, onReady, onCancel }: Props) {
   const { t } = useTranslation()
   return (

@@ -2,6 +2,9 @@ export type VerdictStatus = 'green' | 'yellow' | 'red' | 'gray'
 
 export type Source = { document: string; page: number }
 
+// Рисунок руководства, который агент показал в ответе
+export type Figure = { id: string; caption: string; document: string; page: number }
+
 export type TicketOffer = {
   offer: boolean
   message?: string
@@ -17,6 +20,8 @@ export type VerdictCode = {
   status: VerdictStatus
   headline: string
   title: string | null
+  // Наблюдаемые признаки из ответа ML: у «данных недостаточно», когда ML назвал неисправность
+  description?: string | null
   // Процент уверенности из ответа ML; у сбоя проверки нет
   confidence: number | null
   low_confidence: boolean
@@ -52,6 +57,7 @@ export type TextEvent = {
   text: string
   verdict?: Verdict
   ticket?: TicketOffer
+  figures?: Figure[]
   subscription_limit?: boolean
 }
 

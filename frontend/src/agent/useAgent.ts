@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { ApiError } from '../api/client.ts'
 import { streamAgent } from './stream.ts'
-import type { TextEvent, TicketOffer, Verdict } from './types.ts'
+import type { Figure, TextEvent, TicketOffer, Verdict } from './types.ts'
 
 export type ChatMessage = {
   id: number
@@ -10,6 +10,7 @@ export type ChatMessage = {
   images?: string[]
   verdict?: Verdict
   ticket?: TicketOffer
+  figures?: Figure[]
 }
 
 export type AgentRequest =
@@ -69,6 +70,7 @@ export function useAgent({ sessionId, onLimit }: Options) {
         text: text.text,
         verdict: text.verdict,
         ticket: text.ticket ?? text.verdict?.ticket,
+        figures: text.figures,
       })
       pending.current = null
       return text

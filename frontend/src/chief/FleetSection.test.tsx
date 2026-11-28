@@ -46,6 +46,39 @@ test('the fleet shows the group counts and the priority list in the api order', 
   expect(within(screen.getByTestId('group-normal')).getByText('1')).toBeTruthy()
 })
 
+test('a group card filters the list to its vehicles and back returns the whole fleet', async () => {
+  mockApi([fleetRoute, vehicleRoute([point(1, 0.2)])])
+  render(<FleetSection />)
+  await screen.findAllByRole('button', { name: /77 ·/ })
+
+  fireEvent.click(within(screen.getByTestId('group-quarantine')).getByRole('button'))
+  const group = ru.chief.groups.quarantine
+  expect(await screen.findByRole('heading', { name: `ТС в группе «${group}»` })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /77 ·/ }).map((item) => item.textContent?.slice(0, 8))).toEqual(['B002BB77'])
+
+  fireEvent.click(within(screen.getByTestId('group-attention')).getByRole('button'))
+  expect(await screen.findByText(ru.chief.fleet.emptyGroup)).toBeTruthy()
+  expect(screen.queryAllByRole('button', { name: /77 ·/ })).toHaveLength(0)
+
+  fireEvent.click(screen.getByRole('button', { name: ru.shell.back }))
+  expect(await screen.findByRole('heading', { name: ru.chief.fleet.priority })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /77 ·/ })).toHaveLength(3)
+})
+
+test('back from a vehicle opened in a group returns to the same filtered list', async () => {
+  mockApi([fleetRoute, vehicleRoute([point(1, 0.2)])])
+  render(<FleetSection />)
+  fireEvent.click(within(await screen.findByTestId('group-normal')).getByRole('button'))
+  fireEvent.click(await screen.findByRole('button', { name: /A001AA77/ }))
+  await screen.findByTestId('score-chart')
+
+  fireEvent.click(screen.getByRole('button', { name: ru.shell.back }))
+
+  const group = ru.chief.groups.normal
+  expect(await screen.findByRole('heading', { name: `ТС в группе «${group}»` })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /77 ·/ })).toHaveLength(1)
+})
+
 test('a failed fleet load shows an error with retry', async () => {
   let fail = true
   mockApi([{ path: '/api/chief/fleet', reply: () => (fail ? json({ detail: 'x' }, 503) : json(FLEET)) }])

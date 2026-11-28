@@ -92,6 +92,8 @@ class CodeBlock(BaseModel):
     status: Status
     headline: str
     title: str | None
+    # Наблюдаемые признаки из ответа ML: у «данных недостаточно», когда ML назвал неисправность
+    description: str | None = None
     confidence: int | None
     low_confidence: bool
     urgency: str | None
@@ -221,24 +223,38 @@ def make_verdict(
 
 
 def _code_block(kind: Kind, scenario: dict, ml: dict, texts: dict[str, str]) -> CodeBlock:
-    title = None
-    if kind == "anomaly":
+    title = description = None
+    # «Данных недостаточно» при названной ML неисправности: вид и признаки показываются,
+    # но вывода по ним нет
+    named = kind == "anomaly" or (kind == "insufficient" and ml.get("anomaly_type"))
+    if named:
         title = ml.get("anomaly_title") or texts.get(f"fault.{ml.get('anomaly_type')}")
+    if kind == "insufficient" and named and isinstance(ml.get("description"), str):
+        description = clean_codes(ml["description"], texts) or None
     # У сбоя проверки заключения нет, а с ним и уверенности
     confidence = ml.get("confidence") if kind != "failed" else None
     title = clean_codes(title, texts) if title else None
-    headline = texts[f"verdict.headline.{kind}{'' if kind != 'anomaly' or title else '_untitled'}"]
+    headline = texts[f"verdict.headline.{kind}{_headline_suffix(kind, title)}"]
     return CodeBlock(
         kind=kind,
         status=status_color(kind, scenario.get("urgency")),
         headline=headline.format(title=title) if title else headline,
         title=title,
+        description=description,
         confidence=round(confidence * 100) if isinstance(confidence, int | float) else None,
         low_confidence=scenario["base"] == LOW_CONFIDENCE_BASE and kind != "failed",
         urgency=scenario.get("urgency") if kind == "anomaly" else None,
         retry_record=scenario["scenario"] in RETRY_RECORD_SCENARIOS,
         subscription_limit=scenario["scenario"] == SUBSCRIPTION_LIMIT_SCENARIO,
     )
+
+
+def _headline_suffix(kind: Kind, title: str | None) -> str:
+    if kind == "anomaly" and not title:
+        return "_untitled"
+    if kind == "insufficient" and title:
+        return "_titled"
+    return ""
 
 
 def _check_numbers(

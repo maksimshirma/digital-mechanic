@@ -40,11 +40,13 @@ def observations(messages: list[dict]) -> list[dict]:
 
 
 def step_fragments(messages: list[dict]) -> list[Fragment]:
-    """Фрагменты из выдач поиска этого шага (обращения к агенту)."""
+    """Фрагменты из выдач поиска этого шага (обращения к агенту); показанный рисунок —
+    фрагмент с подписью вместо текста."""
     return [
-        Fragment(p["document"], p["page"], p.get("text", ""))
+        Fragment(p["document"], p["page"], p.get("text", p.get("caption", "")))
         for observation in observations(messages)
-        for p in observation.get("passages", [])
+        for key in ("passages", "figures")
+        for p in observation.get(key, [])
     ]
 
 
@@ -61,10 +63,17 @@ class ChatCheck:
     bad_numbers: list[Quantity]
     # Поиск вернул фрагменты, а ответ не сослался ни на один и не сказал «нет информации»
     missing_reference: bool = False
+    # Поиск ничего не нашёл, а ответ не сказал «нет информации»: ответ без опоры на руководство
+    unsupported: bool = False
 
     @property
     def ok(self) -> bool:
-        return not self.bad_references and not self.bad_numbers and not self.missing_reference
+        return (
+            not self.bad_references
+            and not self.bad_numbers
+            and not self.missing_reference
+            and not self.unsupported
+        )
 
     def problem(self) -> str:
         parts = []
@@ -77,13 +86,18 @@ class ChatCheck:
             )
         if self.missing_reference:
             parts.append("ответ с фактом из руководства без ссылки «документ, стр. N»")
+        if self.unsupported:
+            parts.append("поиск ничего не нашёл, нужен ответ «данных недостаточно»")
         return "; ".join(parts)
 
 
-def check_chat_answer(text: str, fragments: list[Fragment], table: UnitTable) -> ChatCheck:
+def check_chat_answer(
+    text: str, fragments: list[Fragment], table: UnitTable, searched: bool = False
+) -> ChatCheck:
     """Ссылки «документ, стр. N» ответа сверяются с выдачей шага, числа — с цитатами.
 
     Ответ при найденных фрагментах без единой ссылки — нарушение, кроме «нет информации».
+    С `searched` (поиск в шаге был) ответ при пустой выдаче — тоже, кроме «нет информации».
 
     Ссылка проверена, если не дальше TITLE_REACH символов перед «стр. N» стоит название
     документа из выдачи и пара «документ + страница» в выдаче есть.
@@ -102,8 +116,10 @@ def check_chat_answer(text: str, fragments: list[Fragment], table: UnitTable) ->
         else:
             bad.append(mention.group(0))
     bad_numbers = table.missing(text, cited_text(fragments, cited))
-    missing = bool(fragments) and not cited and not NO_DATA.search(text)
-    return ChatCheck(cited, bad, bad_numbers, missing)
+    no_data = bool(NO_DATA.search(text))
+    missing = bool(fragments) and not cited and not no_data
+    unsupported = searched and not fragments and not no_data
+    return ChatCheck(cited, bad, bad_numbers, missing, unsupported)
 
 
 @dataclass(frozen=True)

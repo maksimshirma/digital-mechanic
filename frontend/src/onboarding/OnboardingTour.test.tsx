@@ -29,11 +29,33 @@ afterEach(() => {
 
 const flag = () => localStorage.getItem('dm.tourSeen')
 
-test('the first launch on a device shows the tour with five screens and no way back on the first', async () => {
+// Экран-приглашение перед каруселью: «Начать» открывает первый экран
+async function startTour() {
+  expect(await screen.findByText(ru.tour.intro)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: ru.tour.start }))
+  expect(await screen.findByText(ru.tour.screens.vehicle)).toBeTruthy()
+}
+
+test('the first launch offers the tour first: start or skip, no progress', async () => {
   mockApi(routes())
   render(<MechanicApp onLogout={() => {}} />)
 
-  expect(await screen.findByText(ru.tour.screens.vehicle)).toBeTruthy()
+  expect(await screen.findByText(ru.tour.intro)).toBeTruthy()
+  expect(screen.getByRole('button', { name: ru.tour.start })).toBeTruthy()
+  expect(screen.getByRole('button', { name: ru.tour.skip })).toBeTruthy()
+  expect(screen.queryByText(/из 5/)).toBeNull()
+  expect(screen.queryByRole('button', { name: ru.tour.next })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: ru.tour.skip }))
+  expect(await screen.findByText(MAZ.vehicle_id)).toBeTruthy()
+  expect(flag()).toBe('1')
+})
+
+test('after start the tour shows five screens and no way back on the first', async () => {
+  mockApi(routes())
+  render(<MechanicApp onLogout={() => {}} />)
+
+  await startTour()
   expect(screen.getByText('1 из 5')).toBeTruthy()
   expect(screen.queryByRole('button', { name: ru.tour.back })).toBeNull()
   expect(screen.getByRole('button', { name: ru.tour.skip })).toBeTruthy()
@@ -54,6 +76,7 @@ test('the first launch on a device shows the tour with five screens and no way b
 test('the last screen starts the app, sets the flag and the next launch shows no tour', async () => {
   mockApi(routes())
   const first = render(<MechanicApp onLogout={() => {}} />)
+  await startTour()
   for (let i = 0; i < 4; i++) fireEvent.click(await screen.findByRole('button', { name: ru.tour.next }))
   fireEvent.click(await screen.findByRole('button', { name: ru.tour.start }))
 
@@ -65,11 +88,13 @@ test('the last screen starts the app, sets the flag and the next launch shows no
   render(<MechanicApp onLogout={() => {}} />)
   expect(await screen.findByText(MAZ.vehicle_id)).toBeTruthy()
   expect(screen.queryByText(ru.tour.screens.vehicle)).toBeNull()
+  expect(screen.queryByText(ru.tour.intro)).toBeNull()
 })
 
 test('skip on any screen closes the tour, sets the flag and leads to vehicle choice', async () => {
   mockApi(routes())
   render(<MechanicApp onLogout={() => {}} />)
+  await startTour()
   fireEvent.click(await screen.findByRole('button', { name: ru.tour.next }))
   fireEvent.click(await screen.findByRole('button', { name: ru.tour.skip }))
 
@@ -82,7 +107,7 @@ test('without storage the tour still works and is shown again next time', async 
   vi.stubGlobal('localStorage', broken)
   mockApi(routes())
   render(<MechanicApp onLogout={() => {}} />)
-  expect(await screen.findByText(ru.tour.screens.vehicle)).toBeTruthy()
+  await startTour()
   fireEvent.click(screen.getByRole('button', { name: ru.tour.skip }))
   expect(await screen.findByText(MAZ.vehicle_id)).toBeTruthy()
 })
@@ -96,7 +121,7 @@ test('the menu item reopens the tour and closing it returns to the same step', a
 
   fireEvent.click(screen.getByRole('button', { name: ru.shell.menu }))
   fireEvent.click(await screen.findByRole('menuitem', { name: ru.tour.title }))
-  expect(await screen.findByText(ru.tour.screens.vehicle)).toBeTruthy()
+  await startTour()
 
   fireEvent.click(screen.getByRole('button', { name: ru.tour.skip }))
   await waitFor(() => expect(screen.queryByText(ru.tour.screens.vehicle)).toBeNull())

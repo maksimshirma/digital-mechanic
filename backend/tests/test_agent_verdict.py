@@ -313,3 +313,34 @@ def test_usage_without_an_answer_in_the_manual_says_there_is_no_data():
     result = verdict(json.dumps(text))
 
     assert result.agent.usage == [TEXTS["verdict.no_data"]]
+
+
+def test_insufficient_with_a_named_fault_shows_its_kind_and_signs():
+    ml = {
+        "status": "anomaly",
+        "anomaly_type": "F08",
+        "anomaly_title": "Форсунки (S14)",
+        "confidence": 0.48,
+        "description": "Стук на холостом ходу, F08",
+    }
+    messages = [diagnostics("S14", urgency=None, ml=ml)]
+
+    code = verdict("{}", messages).code
+
+    assert code.kind == "insufficient" and code.status == "gray"
+    assert code.title == "Форсунки"
+    assert (
+        code.headline == "Данных недостаточно для вывода. Предполагаемая неисправность: Форсунки."
+    )
+    assert code.description == "Стук на холостом ходу, Дизельная топливоподача"
+    assert code.confidence == 48
+
+
+def test_insufficient_without_a_named_fault_has_no_kind_and_signs():
+    ml = {"status": "check_failed", "confidence": None, "description": "Запись отбракована"}
+
+    code = verdict("{}", [diagnostics("S19", urgency=None, ml=ml)]).code
+
+    assert code.kind == "insufficient"
+    assert code.title is None and code.description is None
+    assert code.headline == "Данных недостаточно для вывода."

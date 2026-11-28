@@ -5,6 +5,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RecognitionError, type Recognizer } from './recognizer.ts'
 
+// Крупнее стандартных 24 px: по кнопке попадают в перчатках
+const ICON_SIZE = 30
+
 type Props = {
   recognizer: Recognizer | null
   disabled: boolean
@@ -38,8 +41,8 @@ export function VoiceButton({ recognizer, disabled, onPhrase }: Props) {
     return (
       <Tooltip title={t('voice.unavailable')} enterTouchDelay={0}>
         <span>
-          <IconButton aria-label={t('voice.unavailable')} disabled>
-            <MicOffIcon />
+          <IconButton aria-label={t('voice.unavailable')} size="large" disabled>
+            <MicOffIcon sx={{ fontSize: ICON_SIZE }} />
           </IconButton>
         </span>
       </Tooltip>
@@ -49,10 +52,11 @@ export function VoiceButton({ recognizer, disabled, onPhrase }: Props) {
     <IconButton
       aria-label={listening ? t('voice.listening') : t('voice.start')}
       color={listening ? 'error' : 'default'}
+      size="large"
       disabled={disabled}
       onClick={() => void listen()}
     >
-      <MicIcon />
+      <MicIcon sx={{ fontSize: ICON_SIZE }} />
     </IconButton>
   )
 }

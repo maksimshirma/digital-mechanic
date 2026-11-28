@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
-from app.agent.search import ManualSearch, UnavailableSearch
+from app.agent.search import FigureRef, ManualSearch, UnavailableSearch
 from app.agent.tools import build_registry
 from app.db.bootstrap import prepare_database
 from app.db.models import Check, Draft, Ticket
@@ -29,10 +29,15 @@ def count(factory, model) -> int:
         return db.scalar(select(func.count()).select_from(model))
 
 
-def test_registry_has_exactly_three_tools_with_schemas(factory):
+def test_registry_has_exactly_four_tools_with_schemas(factory):
     registry = build_registry(make_context(factory))
 
-    assert registry.names == ["run_diagnostics", "search_manual", "prepare_ticket_draft"]
+    assert registry.names == [
+        "run_diagnostics",
+        "search_manual",
+        "show_figures",
+        "prepare_ticket_draft",
+    ]
     schemas = {s["function"]["name"]: s["function"] for s in registry.schemas()}
     assert schemas["search_manual"]["parameters"]["required"] == ["query"]
     assert schemas["prepare_ticket_draft"]["parameters"]["required"] == [
@@ -120,8 +125,47 @@ def test_search_without_matches_says_no_data_with_engine(factory):
     data = parse(observation.text)
     assert not observation.is_error
     assert data["passages"] == []
-    assert data["no_data"] == "в руководстве на ЯМЗ-236М2 нет данных по «жёсткая работа»"
+    assert data["no_data"] == "во всех руководствах на ЯМЗ-236М2 нет данных по «жёсткая работа»"
     assert "данных недостаточно" in data["hint"]
+
+
+def test_search_in_one_manual_without_matches_asks_to_search_all(factory):
+    registry = build_registry(make_context(factory, search=FakeSearch([])))
+
+    data = parse(
+        call(registry, "search_manual", {"query": "зазор", "document": "ЯМЗ-236М2 РК"}).text
+    )
+
+    assert data["no_data"] == "в руководстве «ЯМЗ-236М2 РК» нет данных по «зазор»"
+    assert "без document" in data["hint"]
+
+
+def test_show_figures_collects_found_figures_for_the_answer(factory):
+    figure = FigureRef("doc-0~p0023-7", "Рис. 8. Проверка натяжения ремня", "ЯМЗ-236М2", 23)
+    context = make_context(factory, search=FakeSearch(figures=[figure]))
+    registry = build_registry(context)
+
+    data = parse(call(registry, "show_figures", {"query": "рис. 8"}).text)
+    call(registry, "show_figures", {"query": "натяжение ремня"})
+
+    assert data["figures"] == [
+        {
+            "source": "ЯМЗ-236М2, стр. 23",
+            "document": "ЯМЗ-236М2",
+            "page": 23,
+            "caption": "Рис. 8. Проверка натяжения ремня",
+        }
+    ]
+    assert context.figures == [figure]
+
+
+def test_show_figures_without_matches_says_no_figure(factory):
+    context = make_context(factory, search=FakeSearch(figures=[]))
+
+    data = parse(call(build_registry(context), "show_figures", {"query": "рис. 99"}).text)
+
+    assert data["figures"] == [] and "нет рисунка" in data["no_data"]
+    assert context.figures == []
 
 
 def test_search_failure_is_an_error_different_from_no_data(factory):

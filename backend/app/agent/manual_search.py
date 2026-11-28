@@ -24,23 +24,33 @@ def _same(a: str, b: str) -> bool:
     return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
 
 
-async def search_manual(context: ToolContext, args: SearchArgs) -> dict:
+def _available(context: ToolContext) -> None:
     if not context.search.available:
         raise ToolError(
             "поиск недоступен",
             "Сказать механику, что руководство сейчас недоступно, и рекомендовать дефектовку.",
         )
+
+
+def _document(context: ToolContext, document: str | None) -> str | None:
+    """Точное название руководства этого ТС; неизвестное — ошибка со списком доступных."""
+    if document is None:
+        return None
+    available = context.search.documents(context.card.engine_model)
+    title = next((title for title in available if _same(title, document)), None)
+    if title is None:
+        raise ToolError(
+            "нет такого руководства для этого ТС",
+            f"Доступные руководства: {'; '.join(available) or 'нет'}. "
+            "Передать название точно или не указывать document.",
+        )
+    return title
+
+
+async def search_manual(context: ToolContext, args: SearchArgs) -> dict:
+    _available(context)
     engine_model = context.card.engine_model
-    document = args.document
-    if document is not None:
-        available = context.search.documents(engine_model)
-        document = next((title for title in available if _same(title, document)), None)
-        if document is None:
-            raise ToolError(
-                "нет такого руководства для этого ТС",
-                f"Доступные руководства: {'; '.join(available) or 'нет'}. "
-                "Передать название точно или не указывать document.",
-            )
+    document = _document(context, args.document)
     try:
         # Эмбеддинг запроса считается на CPU: в потоке, чтобы не держать цикл событий
         passages = await asyncio.to_thread(
@@ -53,14 +63,18 @@ async def search_manual(context: ToolContext, args: SearchArgs) -> dict:
             "Повторить вызов один раз; если снова ошибка, сказать механику, что поиск сейчас "
             "не работает, и рекомендовать дефектовку. Это не значит, что данных в руководстве нет.",
         ) from None
+    if not passages and document:
+        # Одно руководство — ещё не вся литература двигателя: сначала искать по всем
+        return {
+            "passages": [],
+            "no_data": f"в руководстве «{document}» нет данных по «{args.query}»",
+            "hint": "Повторить поиск без document: по всем руководствам двигателя этого ТС. "
+            "Не отвечать по памяти.",
+        }
     if not passages:
         return {
             "passages": [],
-            "no_data": (
-                f"в руководстве «{document}» нет данных по «{args.query}»"
-                if document
-                else f"в руководстве на {engine_model} нет данных по «{args.query}»"
-            ),
+            "no_data": f"во всех руководствах на {engine_model} нет данных по «{args.query}»",
             "hint": "Сказать «данных недостаточно» и рекомендовать дефектовку; "
             "не отвечать по памяти и не ссылаться на другие руководства.",
         }
@@ -94,4 +108,55 @@ SEARCH_MANUAL = Tool(
     ),
     args=SearchArgs,
     handler=search_manual,
+)
+
+
+class FigureArgs(BaseModel):
+    query: str = Field(
+        min_length=1,
+        description="Номер или название рисунка словами механика: «рис. 8», «натяжение ремня»",
+    )
+    document: str | None = Field(
+        default=None,
+        description="Название руководства из списка руководств этого ТС; без него — по всем.",
+    )
+
+
+async def show_figures(context: ToolContext, args: FigureArgs) -> dict:
+    _available(context)
+    engine_model = context.card.engine_model
+    document = _document(context, args.document)
+    found = context.search.figures(engine_model, args.query, document)
+    if not found:
+        return {
+            "figures": [],
+            "no_data": f"в руководствах на {engine_model} нет рисунка по «{args.query}»",
+            "hint": "Сказать механику, что такого рисунка в руководствах нет; "
+            "рисунок не описывать по памяти.",
+        }
+    shown = {figure.id for figure in context.figures}
+    context.figures.extend(figure for figure in found if figure.id not in shown)
+    return {
+        "figures": [
+            {
+                "source": f"{f.document}, стр. {f.page}",
+                "document": f.document,
+                "page": f.page,
+                "caption": f.caption,
+            }
+            for f in found
+        ],
+        "hint": "Рисунки уже показаны механику под ответом. Коротко назови их подписи "
+        "со ссылкой «документ, стр. N»; содержимое рисунка не придумывай.",
+    }
+
+
+SHOW_FIGURES = Tool(
+    name="show_figures",
+    description=(
+        "Показать механику рисунки из руководств двигателя этого ТС по номеру или подписи, "
+        "когда он просит рисунок, схему или картинку."
+    ),
+    args=FigureArgs,
+    handler=show_figures,
 )

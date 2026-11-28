@@ -19,6 +19,10 @@ export function useDocumentIds(): Map<string, string> {
   return ids
 }
 
+export function figureLink(figureId: string): string {
+  return `/api/figures/${encodeURIComponent(figureId)}`
+}
+
 export function pdfLink(documentId: string, page: number): string {
   return `/api/documents/${encodeURIComponent(documentId)}/file#page=${page}`
 }

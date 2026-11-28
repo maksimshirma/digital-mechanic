@@ -7,6 +7,8 @@ export type Step =
   // notice — итог прошлой диагностики (заявка создана)
   | { name: 'vehicle'; notice?: string }
   | { name: 'card'; diagnosis: Diagnosis }
+  // Фото стенда, затем запись на отдельном шаге
+  | { name: 'stand'; diagnosis: Diagnosis }
   | { name: 'setup'; diagnosis: Diagnosis }
   | { name: 'result'; diagnosis: Diagnosis }
   | { name: 'draft'; diagnosis: Diagnosis }
@@ -15,7 +17,8 @@ export const START: Step = { name: 'vehicle' }
 
 const PREVIOUS: Record<Exclude<Step['name'], 'vehicle'>, Step['name']> = {
   card: 'vehicle',
-  setup: 'card',
+  stand: 'card',
+  setup: 'stand',
   result: 'setup',
   draft: 'result',
 }

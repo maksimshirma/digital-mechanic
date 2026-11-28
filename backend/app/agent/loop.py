@@ -51,6 +51,8 @@ class AgentResult:
     verdict: dict | None = None
     # Блок «заявка» ответа на пересборку черновика; для вердикта он внутри `verdict`
     ticket: dict | None = None
+    # Рисунки руководств для ответа в чате: id, подпись, документ, страница
+    figures: list[dict] = field(default_factory=list)
 
 
 class AgentLoop:

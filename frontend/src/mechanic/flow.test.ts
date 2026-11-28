@@ -15,7 +15,8 @@ test('back walks the steps one by one and keeps the session', () => {
     step = previous(step)
   }
 
-  expect(chain).toEqual(['draft', 'result', 'setup', 'card', 'vehicle'])
+  expect(chain).toEqual(['draft', 'result', 'setup', 'stand', 'card', 'vehicle'])
   expect(previous({ name: 'card', diagnosis })).toEqual(START)
   expect(previous({ name: 'result', diagnosis })).toEqual({ name: 'setup', diagnosis })
+  expect(previous({ name: 'setup', diagnosis })).toEqual({ name: 'stand', diagnosis })
 })

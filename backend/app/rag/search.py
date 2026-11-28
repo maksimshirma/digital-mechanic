@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.agent.search import Passage
+from app.agent.search import FigureRef, Passage
 from app.rag.embeddings import Embedder
+from app.rag.figures import match_figures
 from app.rag.glossary import Glossary
 from app.rag.reranker import Reranker
 from app.rag.store import IndexStore
@@ -11,6 +12,7 @@ from app.rag.types import Chunk
 CANDIDATES = 20  # сколько кандидатов даёт каждый из двух поисков
 RRF_K = 60  # константа RRF: чем больше, тем ровнее вклад мест в списке
 ALL_VECTORS = 1_000_000  # «все»: косинус нужен и фрагментам, найденным только словами
+MAX_FIGURES = 3  # рисунков в одном ответе
 
 
 @dataclass(frozen=True)
@@ -57,10 +59,25 @@ class HybridManualSearch:
     def documents(self, engine_model: str) -> list[str]:
         return sorted(self._documents.searchable_documents(engine_model).values())
 
-    def search(self, engine_model: str, query: str, document: str | None = None) -> list[Passage]:
+    def _titles(self, engine_model: str, document: str | None) -> dict[str, str]:
         titles = self._documents.searchable_documents(engine_model)
         if document is not None:
             titles = {id_: title for id_, title in titles.items() if title == document}
+        return titles
+
+    def figures(
+        self, engine_model: str, query: str, document: str | None = None
+    ) -> list[FigureRef]:
+        titles = self._titles(engine_model, document)
+        if not titles:
+            return []
+        found = self._store.figures(set(titles))
+        owner = {figure.id: document_id for document_id, figure in found}
+        chosen = match_figures(query, [figure for _, figure in found], MAX_FIGURES)
+        return [FigureRef(f.id, f.caption or "", titles[owner[f.id]], f.page) for f in chosen]
+
+    def search(self, engine_model: str, query: str, document: str | None = None) -> list[Passage]:
+        titles = self._titles(engine_model, document)
         if not titles:
             return []
         ids = set(titles)

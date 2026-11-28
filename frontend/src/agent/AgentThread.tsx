@@ -1,9 +1,10 @@
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Link, Paper, Stack, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 import { ServiceError } from '../shell/ServiceError.tsx'
-import { useDocumentIds } from './documents.ts'
+import { figureLink, useDocumentIds } from './documents.ts'
 import type { Speaker } from '../voice/speaker.ts'
 import { ReadAloudButton } from './ReadAloudButton.tsx'
+import type { Figure } from './types.ts'
 import type { Agent, ChatMessage } from './useAgent.ts'
 import { VerdictCard } from './VerdictCard.tsx'
 
@@ -20,6 +21,23 @@ function StatusLine({ agent }: Props) {
       <CircularProgress size={20} />
       <Typography>{text}</Typography>
     </Stack>
+  )
+}
+
+// Рисунок из руководства: картинка открывается целиком в новой вкладке, подпись со ссылкой на страницу
+function FigureView({ figure }: { figure: Figure }) {
+  const { t } = useTranslation()
+  const label = t('chat.figure', { caption: figure.caption, document: figure.document, page: figure.page })
+  const src = figureLink(figure.id)
+  return (
+    <Box component="figure" sx={{ m: 0 }}>
+      <Link href={src} target="_blank" rel="noopener">
+        <Box component="img" src={src} alt={figure.caption} sx={{ display: 'block', width: '100%', maxHeight: 320, objectFit: 'contain', bgcolor: 'common.white', borderRadius: 1 }} />
+      </Link>
+      <Typography component="figcaption" variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+        {label}
+      </Typography>
+    </Box>
   )
 }
 
@@ -45,6 +63,13 @@ function Bubble({ message, speaker, canRead }: { message: ChatMessage; speaker: 
         </Stack>
       )}
       <Typography sx={{ whiteSpace: 'pre-wrap' }}>{message.text}</Typography>
+      {message.figures && message.figures.length > 0 && (
+        <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+          {message.figures.map((figure) => (
+            <FigureView key={figure.id} figure={figure} />
+          ))}
+        </Stack>
+      )}
       {!mine && canRead && message.text && (
         <Box sx={{ mt: 1 }}>
           <ReadAloudButton speaker={speaker} text={message.text} />
