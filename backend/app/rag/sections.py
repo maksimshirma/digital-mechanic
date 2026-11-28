@@ -1,3 +1,4 @@
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -7,8 +8,12 @@ from app.rag.pages import Page
 
 HEADING_SIZE_RATIO = 1.2
 HEADING_MAX_WORDS = 12
+# «2» или «658.1012020» — номер детали или пункта, а не название раздела
+MIN_HEADING_LETTERS = 3
 # Оглавление из 1–2 пунктов — закладки с именем файла, а не разделы руководства
 MIN_TOC_ENTRIES = 3
+# Закладка «Page 32», «Страница 12» или «51-100» — номер или диапазон страниц, а не раздел
+_PAGE_BOOKMARK = re.compile(r"^((page|страница|стр\.?)\s*\d+|\d+\s*[-–]\s*\d+)$", re.IGNORECASE)
 
 
 def _from_toc(toc: list[list], page_count: int) -> dict[int, str]:
@@ -40,6 +45,7 @@ def _from_headings(pages: list[Page]) -> dict[int, str]:
                 body is not None
                 and block.font_size >= body * HEADING_SIZE_RATIO
                 and len(block.text.split()) <= HEADING_MAX_WORDS
+                and sum(c.isalpha() for c in block.text) >= MIN_HEADING_LETTERS
             )
             if is_heading:
                 current = " ".join(block.text.split())
@@ -53,7 +59,11 @@ def resolve_sections(path: Path, pages: list[Page]) -> dict[int, str]:
     Раздел — последний заголовок до конца страницы включительно.
     """
     with pymupdf.open(path) as pdf:
-        toc = pdf.get_toc()
+        toc = [
+            entry
+            for entry in pdf.get_toc()
+            if entry[1].strip() and not _PAGE_BOOKMARK.match(entry[1].strip())
+        ]
     if len(toc) >= MIN_TOC_ENTRIES:
         return _from_toc(toc, len(pages))
     return _from_headings(pages)

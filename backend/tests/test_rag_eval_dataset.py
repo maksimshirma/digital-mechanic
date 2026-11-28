@@ -272,3 +272,69 @@ def test_references_list_main_and_alt():
     q = Question(**build()[0] | {"alt": [{"doc": "B РЭ", "page": 3}]})
 
     assert q.references == [(q.doc, q.page), ("B РЭ", 3)]
+
+
+def _figure_questions(per_document=4, control=None):
+    """Вопросы «покажи рисунок»: по `per_document` на каждое руководство DOCS."""
+    items = []
+    for doc, engines in DOCS.items():
+        for i in range(per_document):
+            items.append(
+                {
+                    "id": f"x-f-{doc[:1]}{i}",
+                    "question": "Покажи рисунок",
+                    "type": "answer",
+                    "kind": "procedure",
+                    "engine_model": engines[0],
+                    "doc": doc,
+                    "page": 1 + i,
+                    "split": "tune",
+                    "tags": ["figure"],
+                }
+            )
+    ctrl = round(0.3 * len(items)) if control is None else control
+    for item in items[:ctrl]:
+        item["split"] = "control"
+    return items
+
+
+@pytest.fixture
+def twelve_figure_questions(monkeypatch):
+    # в тестовых DOCS три руководства: 3 × 4 вопроса вместо 5 × 4 боевых
+    monkeypatch.setattr("app.rag.evaluate.dataset.FIGURE_QUESTIONS", 12)
+
+
+def test_figure_questions_extend_the_set_four_per_manual(twelve_figure_questions):
+    assert check(build() + _extras() + _figure_questions()) == []
+
+
+def test_without_figure_questions_the_set_is_still_valid():
+    assert check(build()) == []
+
+
+def test_figure_questions_count_and_balance_are_checked(twelve_figure_questions):
+    errors = check(build() + _extras() + _figure_questions(per_document=3))
+
+    assert any("метка figure: 9 вопросов, нужно 12" in e for e in errors)
+    assert any("«A РЭ» — 3 вопросов, нужно 4" in e for e in errors)
+
+
+def test_figure_questions_need_the_30_percent_control_share(twelve_figure_questions):
+    errors = check(build() + _extras() + _figure_questions(control=0))
+
+    assert any("метка figure: в контроле 0 из 12" in e for e in errors)
+
+
+def test_figure_question_must_have_an_answer_page(twelve_figure_questions):
+    items = _figure_questions()
+    items[0] |= {"type": "no_answer", "doc": None, "page": None, "kind": None}
+
+    errors = check(build() + _extras() + items)
+
+    assert any(f"{items[0]['id']}: вопрос с меткой должен быть с ответом" in e for e in errors)
+
+
+def test_figure_tag_is_known_to_the_question_model():
+    q = Question(**build()[0] | {"tags": ["figure"]})
+
+    assert q.tags == ["figure"] and q.references == [(q.doc, q.page)]

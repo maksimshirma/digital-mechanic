@@ -19,6 +19,11 @@ TUNE = load_dataset().by_split("tune")
 CONTROL = load_dataset().by_split("control")
 
 
+def without_figures(questions):
+    """Вопросы «покажи рисунок» идут в поиск рисунков, а не в поиск фрагментов и к агенту."""
+    return [q for q in questions if "figure" not in q.tags]
+
+
 def question(type_="answer", engine="A", doc="A РЭ", page=10, **extra) -> Question:
     fields = {
         "id": "q",
@@ -40,10 +45,15 @@ class FakeSearch:
     def __init__(self, by_question: dict[str, list[Passage]] | None = None) -> None:
         self.by_question = by_question or {}
         self.calls: list[tuple[str, str]] = []
+        self.figure_calls: list[tuple[str, str]] = []
 
     def search(self, engine_model, query):
         self.calls.append((engine_model, query))
         return self.by_question.get(query, [])
+
+    def figures(self, engine_model, query, document=None, prefer_pages=()):
+        self.figure_calls.append((engine_model, query))
+        return []
 
 
 def test_hit_needs_exact_document_and_page():
@@ -184,7 +194,8 @@ def test_evaluate_retrieval_uses_all_questions_of_split():
     reports = evaluate_retrieval(dataset, "control", search, DOCS, 5)
 
     assert [r.questions for r in reports] == [len(CONTROL)]
-    assert len(search.calls) == len(CONTROL)
+    assert len(search.calls) == len(without_figures(CONTROL))
+    assert len(search.figure_calls) == len(CONTROL) - len(without_figures(CONTROL))
 
 
 class FakeEvaluator:
@@ -218,8 +229,8 @@ def test_command_with_agent_adds_answer_metrics_per_split(tmp_path, no_index):
     text = run(args, search_factory=no_index, evaluator_factory=factory)
 
     assert seen == {"read_cache": False}
-    assert len(evaluator.asked) == len(TUNE) + len(CONTROL)
-    for split in (TUNE, CONTROL):
+    assert len(evaluator.asked) == len(without_figures(TUNE)) + len(without_figures(CONTROL))
+    for split in (without_figures(TUNE), without_figures(CONTROL)):
         answers = sum(q.type == "answer" for q in split)
         assert f"correctness (вопросы с ответом) | 1.00 ({answers}/{answers})" in text
         refusals = len(split) - answers
@@ -373,3 +384,114 @@ def test_report_shows_document_choice_share_when_there_are_such_questions():
     text = render_report([SplitReport("tune", 2, retrieval, metrics)], {}, datetime(2026, 1, 1))
 
     assert "ответ по запрошенному руководству | 0.50 (1/2)" in text
+
+
+class FigureSearch(FakeSearch):
+    """Поиск рисунков: что вернуть на какой вопрос."""
+
+    def __init__(self, figures_by_question=None, **kwargs):
+        super().__init__(**kwargs)
+        self.figures_by_question = figures_by_question or {}
+
+    def figures(self, engine_model, query, document=None, prefer_pages=()):
+        self.figure_calls.append((engine_model, query))
+        return self.figures_by_question.get(query, [])
+
+
+def figure_question(text, page=23, qid="f1", doc="A РЭ", **extra):
+    return question(doc=doc, page=page, id=qid, tags=["figure"], question=text, **extra)
+
+
+def test_figure_outcome_hits_when_a_shown_figure_is_on_a_reference_page():
+    from app.agent.search import FigureRef
+    from app.rag.evaluate.retrieval import FigureOutcome
+
+    q = figure_question("покажи рис. 8", alt=[{"doc": "B РЭ", "page": 5}])
+    here = FigureRef("d~p0023-1", "Рис. 8", "A РЭ", 23)
+    other = FigureRef("d~p0005-1", "Рис. 8", "B РЭ", 5)
+    wrong = FigureRef("d~p0024-1", "Рис. 9", "A РЭ", 24)
+
+    assert FigureOutcome(q, [wrong, here]).hit
+    assert FigureOutcome(q, [other]).hit  # запасной эталон
+    assert not FigureOutcome(q, [wrong]).hit
+    assert not FigureOutcome(q, []).hit
+
+
+def test_figure_metrics_count_questions_and_hits_apart_from_text_metrics():
+    from app.agent.search import FigureRef
+    from app.rag.evaluate.retrieval import FigureOutcome
+
+    shown = FigureRef("d~p0023-1", "Рис. 8", "A РЭ", 23)
+    outcomes = [
+        FigureOutcome(figure_question("покажи рис. 8"), [shown]),
+        FigureOutcome(figure_question("покажи рис. 9", page=40), [shown]),
+    ]
+
+    m = retrieval_metrics([], DOCS, 5, outcomes)
+
+    assert (m.figure_questions, m.figure_hits, m.figure_recall) == (2, 1, 0.5)
+    assert (m.answered, m.hits) == (0, 0)  # на recall фрагментов рисунки не влияют
+
+
+def test_report_shows_figure_recall_only_when_there_are_figure_questions():
+    from app.agent.search import FigureRef
+    from app.rag.evaluate.retrieval import FigureOutcome
+
+    shown = FigureRef("d~p0023-1", "Рис. 8", "A РЭ", 23)
+    with_figures = retrieval_metrics(
+        [], DOCS, 5, [FigureOutcome(figure_question("покажи рис. 8"), [shown])]
+    )
+    when = datetime(2026, 1, 1)
+
+    text = render_report([SplitReport("control", 1, with_figures)], {}, when)
+
+    assert "рисунок с эталонной страницы среди показанных | 1.00 (1/1)" in text
+    assert "рисунок с эталонной" not in render_report(
+        [SplitReport("control", 1, retrieval_metrics([], DOCS, 5))], {}, when
+    )
+
+
+def test_figure_questions_go_to_figure_search_not_to_text_search_or_agent():
+    from app.rag.evaluate.dataset import Dataset
+
+    text_question = question(id="t1")
+    figure = figure_question("покажи рис. 8")
+    dataset = Dataset(questions=[text_question, figure])
+    search = FigureSearch()
+    evaluator = FakeEvaluator()
+
+    reports = evaluate_retrieval(dataset, "tune", search, DOCS, 5, evaluator)
+
+    assert [q for _, q in search.calls] == [text_question.question]
+    assert [q for _, q in search.figure_calls] == ["покажи рис. 8"]
+    assert evaluator.asked == ["t1"]
+    assert reports[0].questions == 2
+    assert reports[0].retrieval.figure_questions == 1 and reports[0].retrieval.answered == 1
+
+
+def test_index_check_counts_figures_and_their_descriptions(tmp_path):
+    import numpy as np
+
+    from app.rag.evaluate.index_check import check_index, render_index_check
+    from app.rag.types import Chunk, Figure
+
+    manuals, source, store = _index_check_fixture(tmp_path)
+    document_id = store._chunks[0].document_id
+    figures = [
+        Figure(1, tmp_path / "a.png", "Рис. 1 Насос", "Рис. 1 Насос"),
+        Figure(2, tmp_path / "b.png", None, "Заголовок модуля. Текст под рисунком"),
+        Figure(2, tmp_path / "c.png", None, ""),
+    ]
+    store.remove_document(document_id)
+    store.add_document(
+        [Chunk("text", document_id, 1, "", ("A",))],
+        np.ones((1, 3), dtype=np.float32),
+        figures=figures,
+        figure_vectors=np.ones((3, 3), dtype=np.float32),
+    )
+
+    [check] = check_index(manuals, source, store)
+
+    assert (check.figures, check.described) == (3, 2)
+    assert "| Рисунков | С описанием |" in render_index_check([check])
+    assert "| 3 | 67% (2) |" in render_index_check([check])

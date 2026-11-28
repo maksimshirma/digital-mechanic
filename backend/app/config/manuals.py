@@ -28,6 +28,8 @@ class RagConfig(BaseModel):
     top_k: int = Field(default=5, ge=1)
     # Квота на документ в выдаче без выбранного документа
     max_per_document: int = Field(default=3, ge=1)
+    # Порог близости рисунков; пусто — общий similarity_threshold
+    figure_threshold: float | None = Field(default=None, ge=0, le=1)
     # Кросс-энкодер для re-ranking кандидатов; пусто — выключен. Включается по замеру
     reranker_model: str = ""
 

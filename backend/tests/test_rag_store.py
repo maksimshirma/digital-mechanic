@@ -4,8 +4,8 @@ from app.rag.store import NumpyBm25Store
 from app.rag.types import Chunk, Figure
 
 
-def _chunk(doc: str, page: int, text: str, figures=()) -> Chunk:
-    return Chunk(text, doc, page, "sec", ("M",), tuple(figures))
+def _chunk(doc: str, page: int, text: str) -> Chunk:
+    return Chunk(text, doc, page, "sec", ("M",))
 
 
 def _doc(doc: str, texts: list[str], axis: int):
@@ -60,15 +60,19 @@ def test_document_filter(tmp_path):
 def test_index_survives_restart(tmp_path):
     store = _store(tmp_path)
     store.set_archived("b", True)
+    figure = Figure(1, tmp_path / "f.png", "Рис. 1 Насос", "Рис. 1 Насос", "Смазка", "Док. Смазка.")
     store.add_document(
-        [_chunk("c", 1, "насос", [Figure(1, tmp_path / "f.png", "Рис. 1 Насос")])],
+        [_chunk("c", 1, "насос")],
         np.array([[0, 0, 1]], dtype=np.float32),
+        figures=[figure],
+        figure_vectors=np.array([[0, 1, 0]], dtype=np.float32),
     )
     reloaded = NumpyBm25Store(tmp_path / "index")
     assert reloaded.has_document("a") and reloaded.has_document("c")
     assert reloaded.search_words("клапанов", 5) == []  # архив сохранился
     (hit,) = reloaded.search_words("насос", 5)
-    assert hit.chunk.figures[0].caption == "Рис. 1 Насос"
+    assert hit.chunk.text == "насос"
+    assert reloaded.figures({"c"}) == [("c", figure)]  # рисунок и его описание сохранились
 
 
 def test_empty_store_returns_nothing(tmp_path):

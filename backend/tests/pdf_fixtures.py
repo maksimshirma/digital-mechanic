@@ -97,3 +97,20 @@ def make_value_list_pdf(path: Path, rows: list[tuple[str, str, str]]):
     pdf.save(path)
     pdf.close()
     return path
+
+
+def solid_pixmap(width: int, height: int, color: tuple[int, int, int]) -> pymupdf.Pixmap:
+    """Однотонная картинка: разный цвет — разный отпечаток, как у разных рисунков."""
+    pixmap = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, width, height), False)
+    pixmap.set_rect(pixmap.irect, color)
+    return pixmap
+
+
+def make_pages_pdf(path: Path, pages: int, draw) -> Path:
+    """PDF из `pages` страниц; каждую рисует `draw(page, number)`."""
+    pdf = pymupdf.open()
+    for number in range(1, pages + 1):
+        draw(pdf.new_page(), number)
+    pdf.save(path)
+    pdf.close()
+    return path

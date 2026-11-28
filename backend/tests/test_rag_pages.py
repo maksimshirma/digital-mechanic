@@ -44,7 +44,6 @@ def test_chunk_fields():
         "page",
         "section",
         "engine_models",
-        "figures",
         "is_table",
         "context",
     }

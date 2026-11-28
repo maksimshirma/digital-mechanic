@@ -34,6 +34,14 @@ def render_report(reports: list[SplitReport], params: dict[str, str], when: date
             f"| recall@{m.k} (вопросы с ответом) | {_ratio(m.hits, m.answered)} |",
             *(
                 [
+                    "| рисунок с эталонной страницы среди показанных "
+                    f"| {_ratio(m.figure_hits, m.figure_questions)} |"
+                ]
+                if m.figure_questions
+                else []
+            ),
+            *(
+                [
                     f"| recall@{m.k} на табличных вопросах "
                     f"| {_ratio(m.table_hits, m.table_answered)} |"
                 ]

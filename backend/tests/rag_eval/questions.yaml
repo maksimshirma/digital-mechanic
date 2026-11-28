@@ -1618,3 +1618,226 @@ questions:
   split: tune
   tags:
   - abbreviation
+- id: x-f-01
+  question: Покажи рис. 15
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 30
+  split: tune
+  tags:
+  - figure
+- id: x-f-02
+  question: Покажи рис. 20
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 35
+  split: tune
+  tags:
+  - figure
+- id: x-f-03
+  question: Покажи схему включения муфты вентилятора
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 154
+  split: tune
+  tags:
+  - figure
+- id: x-f-04
+  question: Покажи рисунок привода топливного насоса высокого давления
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РЭ
+  page: 32
+  split: control
+  tags:
+  - figure
+- id: x-f-05
+  question: Покажи рис. 2.1
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 29
+  split: tune
+  tags:
+  - figure
+- id: x-f-06
+  question: Покажи рис. 4.4
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 226
+  split: tune
+  tags:
+  - figure
+- id: x-f-07
+  question: Покажи рисунок каналов системы смазки блока цилиндров
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 29
+  split: tune
+  tags:
+  - figure
+  alt:
+  - doc: ЯМЗ-236М2 РК
+    page: 30
+- id: x-f-08
+  question: Покажи схему регулятора частоты вращения, вид слева
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-236М2
+  doc: ЯМЗ-236М2 РК
+  page: 274
+  split: control
+  tags:
+  - figure
+- id: x-f-09
+  question: Покажи рис. 12
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 92
+  split: tune
+  tags:
+  - figure
+- id: x-f-10
+  question: Покажи рис. 28
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 124
+  split: control
+  tags:
+  - figure
+- id: x-f-11
+  question: Покажи рисунок установки форсунки в головке цилиндров
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 136
+  split: tune
+  tags:
+  - figure
+- id: x-f-12
+  question: Покажи рисунок слива воды
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РЭ
+  page: 166
+  split: tune
+  tags:
+  - figure
+- id: x-f-13
+  question: Покажи рисунок снятия ремня и шкива привода вентилятора
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 32
+  split: tune
+  tags:
+  - figure
+  alt:
+  - doc: ЯМЗ-536 РК
+    page: 30
+  - doc: ЯМЗ-536 РК
+    page: 31
+  - doc: ЯМЗ-536 РК
+    page: 33
+  - doc: ЯМЗ-536 РК
+    page: 34
+- id: x-f-14
+  question: Покажи рисунок снятия гильз цилиндров
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 200
+  split: tune
+  tags:
+  - figure
+  alt:
+  - doc: ЯМЗ-536 РК
+    page: 201
+- id: x-f-15
+  question: Покажи рисунок установки оси коромысел с коромыслами
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 401
+  split: control
+  tags:
+  - figure
+  alt:
+  - doc: ЯМЗ-536 РК
+    page: 402
+  - doc: ЯМЗ-536 РК
+    page: 403
+- id: x-f-16
+  question: Покажи рисунок установки масляного насоса
+  type: answer
+  kind: procedure
+  engine_model: ЯМЗ-536
+  doc: ЯМЗ-536 РК
+  page: 339
+  split: control
+  tags:
+  - figure
+  alt:
+  - doc: ЯМЗ-536 РК
+    page: 340
+- id: x-f-17
+  question: Покажи рис. 34
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 44
+  split: tune
+  tags:
+  - figure
+- id: x-f-18
+  question: Покажи рис. 122
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 155
+  split: tune
+  tags:
+  - figure
+- id: x-f-19
+  question: Покажи рисунок номинальных и предельных размеров опор промежуточного вала
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40904.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 120
+  split: tune
+  tags:
+  - figure
+- id: x-f-20
+  question: Покажи рисунок проверки углового положения распределительных валов
+  type: answer
+  kind: procedure
+  engine_model: ЗМЗ-40905.10
+  doc: ЗМЗ-40904/40905 РК
+  page: 139
+  split: control
+  tags:
+  - figure

@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.agent.search import ManualSearch, Passage
+from app.agent.search import FigureRef, ManualSearch, Passage
 from app.rag.evaluate.dataset import Question, QuestionType, Tag
 
 
@@ -29,6 +29,25 @@ def run_retrieval(questions: list[Question], search: ManualSearch) -> list[Retri
 
 
 @dataclass(frozen=True)
+class FigureOutcome:
+    """Рисунки, которые `show_figures` показал бы на вопрос «покажи рисунок…»."""
+
+    question: Question
+    figures: list[FigureRef]
+
+    @property
+    def hit(self) -> bool:
+        """Среди показанных есть рисунок с эталонной страницы."""
+        references = self.question.references
+        return any((f.document, f.page) in references for f in self.figures)
+
+
+def run_figures(questions: list[Question], search: ManualSearch) -> list[FigureOutcome]:
+    """Поиск рисунков по вопросам без LLM: так же дёшево и повторяемо, как поиск фрагментов."""
+    return [FigureOutcome(q, search.figures(q.engine_model, q.question)) for q in questions]
+
+
+@dataclass(frozen=True)
 class RetrievalMetrics:
     """Метрики поиска на части набора: recall@k по вопросам с ответом, пустая выдача, чужие."""
 
@@ -42,6 +61,8 @@ class RetrievalMetrics:
     foreign_passages: int
     table_answered: int = 0
     table_hits: int = 0
+    figure_questions: int = 0
+    figure_hits: int = 0
 
     @property
     def recall(self) -> float | None:
@@ -51,9 +72,16 @@ class RetrievalMetrics:
     def table_recall(self) -> float | None:
         return self.table_hits / self.table_answered if self.table_answered else None
 
+    @property
+    def figure_recall(self) -> float | None:
+        return self.figure_hits / self.figure_questions if self.figure_questions else None
+
 
 def retrieval_metrics(
-    outcomes: list[RetrievalOutcome], documents: Mapping[str, tuple[str, ...]], k: int
+    outcomes: list[RetrievalOutcome],
+    documents: Mapping[str, tuple[str, ...]],
+    k: int,
+    figure_outcomes: list[FigureOutcome] | None = None,
 ) -> RetrievalMetrics:
     def of(kind: QuestionType) -> list[RetrievalOutcome]:
         return [o for o in outcomes if o.question.type == kind]
@@ -71,4 +99,6 @@ def retrieval_metrics(
         foreign_passages=sum(len(o.foreign(documents)) for o in outcomes),
         table_answered=len(tables),
         table_hits=sum(o.hit for o in tables),
+        figure_questions=len(figure_outcomes or []),
+        figure_hits=sum(o.hit for o in figure_outcomes or []),
     )

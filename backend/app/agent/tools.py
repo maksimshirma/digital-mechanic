@@ -46,6 +46,8 @@ class ToolContext:
     decisions: list[ScenarioResult] = field(default_factory=list)
     # Рисунки, которые show_figures нашёл в этом обращении: уходят механику под ответом
     figures: list[FigureRef] = field(default_factory=list)
+    # Страницы (название документа, номер), которые search_manual вернул в этом обращении
+    found_pages: set[tuple[str, int]] = field(default_factory=set)
 
 
 @dataclass(frozen=True)

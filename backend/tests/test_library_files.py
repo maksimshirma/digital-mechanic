@@ -3,7 +3,7 @@ import io
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.rag.parsing import parse_pdf
+from app.rag.parsing import parse_document
 from tests.library_fixtures import make_library
 from tests.pdf_fixtures import make_figure_pdf
 
@@ -13,7 +13,9 @@ def test_pdf_and_figure_are_served_archived_too(tmp_path):
     library, store, dirs, *_ = make_library(tmp_path)
     document_id = library.upload(io.BytesIO(source.read_bytes()), "Manual A", ["ЯМЗ-236М2"])
     library.wait_idle()
-    (chunk,) = parse_pdf(source, document_id, ("ЯМЗ-236М2",), dirs.figures / document_id)
+    (figure,) = parse_document(
+        source, document_id, ("ЯМЗ-236М2",), dirs.figures / document_id
+    ).figures
     with TestClient(app) as client:
         client.app.state.library = library
         response = client.get(f"/api/documents/{document_id}/file")
@@ -25,7 +27,7 @@ def test_pdf_and_figure_are_served_archived_too(tmp_path):
         library.archive(document_id)
         assert client.get(f"/api/documents/{document_id}/file").status_code == 200
 
-        figure = client.get(f"/api/figures/{chunk.figures[0].id}")
+        figure = client.get(f"/api/figures/{figure.id}")
         assert figure.status_code == 200 and figure.headers["content-type"] == "image/png"
     library.stop()
 

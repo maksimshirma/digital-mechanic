@@ -19,6 +19,8 @@ class IndexCheck:
     text_pages: int
     lost_pages: list[int]
     table_chunks: int
+    figures: int = 0
+    described: int = 0  # рисунков с описанием: подписью или заголовком и текстом рядом
 
 
 def text_pages(path: Path) -> list[int]:
@@ -44,6 +46,7 @@ def check_index(
     for entry in manuals.manuals:
         document_id = starter_document_id(entry.file)
         chunks = [c for c in store._chunks if c.document_id == document_id]
+        figures = [figure for _, figure in store.figures({document_id})]
         indexed = {c.page for c in chunks}
         pages = text_pages(source_dir / entry.file)
         checks.append(
@@ -52,6 +55,8 @@ def check_index(
                 len(pages),
                 [n for n in pages if n not in indexed],
                 sum(c.is_table for c in chunks),
+                len(figures),
+                sum(bool(f.description) for f in figures),
             )
         )
     return checks
@@ -59,12 +64,16 @@ def check_index(
 
 def render_index_check(checks: list[IndexCheck]) -> str:
     lines = [
-        "| Документ | Страниц с текстом | Потеряно | Табличных фрагментов |",
-        "|---|---|---|---|",
+        "| Документ | Страниц с текстом | Потеряно | Табличных фрагментов "
+        "| Рисунков | С описанием |",
+        "|---|---|---|---|---|---|",
     ]
     for c in checks:
         lost = f"{len(c.lost_pages)}" + (
             f" ({', '.join(map(str, c.lost_pages[:10]))}…)" if c.lost_pages else ""
         )
-        lines.append(f"| {c.title} | {c.text_pages} | {lost} | {c.table_chunks} |")
+        share = f"{c.described / c.figures:.0%} ({c.described})" if c.figures else "—"
+        lines.append(
+            f"| {c.title} | {c.text_pages} | {lost} | {c.table_chunks} | {c.figures} | {share} |"
+        )
     return "\n".join(lines) + "\n"
