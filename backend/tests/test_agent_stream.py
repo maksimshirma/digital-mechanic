@@ -63,6 +63,17 @@ def test_statuses_come_before_text_and_done_closes_the_stream():
     assert events[4][1] == {"steps": 2, "limit_reached": False}
 
 
+def test_figures_of_the_answer_go_with_the_text():
+    figure = {"id": "doc~p1", "caption": "Рис. 1", "document": "ЯМЗ-236М2", "page": 1}
+
+    async def run(emit):
+        return AgentResult(text="Рисунок ниже", steps=1, figures=[figure])
+
+    events = collect(run)
+
+    assert events[0] == ("text", {"text": "Рисунок ниже", "figures": [figure]})
+
+
 def test_interruption_gives_error_event_and_no_text():
     async def run(emit):
         await emit("status", {"step": 1})

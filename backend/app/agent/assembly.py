@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 
-from app.agent.chat_hook import clean_chat, finalize_chat
+from app.agent.chat_hook import clean_chat, ensure_search, finalize_chat
 from app.agent.context import build_context, load_facts
 from app.agent.draft_request import ensure_draft
 from app.agent.entry import AgentEntry
@@ -89,9 +89,15 @@ def build_agent(
         return await ensure_draft(result, after, registry, tool_context, texts)
 
     async def finalize_answer(result: AgentResult) -> AgentResult:
-        return (
+        result = await ensure_search(result, after, registry, texts)
+        result = (
             await finalize_chat(result, after, texts, hook) if hook else clean_chat(result, texts)
         )
+        figures = [
+            {"id": f.id, "caption": f.caption, "document": f.document, "page": f.page}
+            for f in tool_context.figures
+        ]
+        return replace(result, figures=figures) if figures else result
 
     return AgentEntry(
         loop, texts["agent.button_message"], build_messages, finalize_button, finalize_answer

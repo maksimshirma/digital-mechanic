@@ -9,7 +9,7 @@ from app.agent.assembly import build_agent
 from app.agent.chat_hook import finalize_chat
 from app.agent.loop import AgentResult
 from app.agent.quantities import UnitTable
-from app.agent.search import Passage
+from app.agent.search import FigureRef, Passage
 from app.config.agent import AgentConfig
 from app.config.loader import CONFIG_DIR
 from app.config.texts import load_texts
@@ -214,3 +214,70 @@ def test_button_answer_is_not_checked_as_chat(factory):
     result = asyncio.run(entry.get_result([]))
 
     assert result.verdict is not None
+
+
+def chat_entry(context, llm, alerts=None):
+    return build_agent(
+        llm=llm,
+        tool_context=context,
+        texts=TEXTS,
+        config=AgentConfig(max_steps=6, language="ru"),
+        today=lambda: date(2026, 11, 26),
+        units=UNITS,
+        alerts=alerts or SpyAlerts(),
+    )
+
+
+def test_opinion_without_a_search_is_searched_by_the_code_and_answered_again(factory):
+    search = FakeSearch([Passage("ЯМЗ-236М2", 12, FRAGMENT)])
+    context = make_context(factory, search=search)
+    llm = ScriptedLlm(say("По-моему, двигатель в порядке, ездить можно."), say(GOOD))
+
+    result = asyncio.run(chat_entry(context, llm).ask("Как думаешь, можно ездить?", []))
+
+    assert result.text == GOOD
+    assert search.queries == [("ЯМЗ-236М2", "Как думаешь, можно ездить?")]
+    assert search.documents_asked == [None]
+    forced = llm.requests[1]
+    assert forced[1] is None
+    assert forced[0][-1]["content"] == TEXTS["agent.search_first"]
+    assert all("По-моему" not in str(m.get("content")) for m in forced[0])
+
+
+def test_opinion_with_nothing_found_says_there_is_not_enough_data(factory):
+    context = make_context(factory, search=FakeSearch([]))
+    llm = ScriptedLlm(say("Думаю, это форсунки."), say("Думаю, всё же форсунки."))
+
+    result = asyncio.run(chat_entry(context, llm).ask("Твоё мнение: что стучит?", []))
+
+    assert result.text == INSUFFICIENT
+
+
+def test_no_data_answer_and_photo_question_are_not_searched_again(factory):
+    search = FakeSearch()
+    context = make_context(factory, search=search)
+    entry = chat_entry(context, ScriptedLlm(say("В базе нет информации, рекомендую дефектовку.")))
+
+    asyncio.run(entry.ask("Можно ездить?", []))
+    asyncio.run(entry.ask("Что на фото?", [], images=["data:image/png;base64,AAAA"]))
+
+    assert search.queries == []
+
+
+def test_shown_figures_come_with_the_chat_answer(factory):
+    figure = FigureRef("doc-0~p0023-7", "Рис. 8. Проверка натяжения ремня", "ЯМЗ-236М2", 23)
+    context = make_context(factory, search=FakeSearch(figures=[figure]))
+    answer = "Рис. 8. Проверка натяжения ремня — ЯМЗ-236М2, стр. 23."
+    llm = ScriptedLlm(calls(tool_call("c1", "show_figures", query="рис. 8")), say(answer))
+
+    result = asyncio.run(chat_entry(context, llm).ask("Покажи рисунок 8", []))
+
+    assert result.text == answer
+    assert result.figures == [
+        {
+            "id": "doc-0~p0023-7",
+            "caption": "Рис. 8. Проверка натяжения ремня",
+            "document": "ЯМЗ-236М2",
+            "page": 23,
+        }
+    ]

@@ -45,6 +45,8 @@ class IndexStore(Protocol):
         self, query: str, k: int, document_ids: set[str] | None = None
     ) -> list[Hit]: ...
 
+    def figures(self, document_ids: set[str]) -> list[tuple[str, Figure]]: ...
+
 
 # Слово из двух и более знаков или одна цифра: «S=17», «9» не теряются
 _TOKEN = r"(?u)\b(?:\w\w+|\d)\b"
@@ -204,6 +206,19 @@ class NumpyBm25Store:
         scores = np.where(self._mask(document_ids), scores, -np.inf)
         order = np.argsort(-scores)[:k]
         return [Hit(self._chunks[i], float(scores[i])) for i in order if np.isfinite(scores[i])]
+
+    def figures(self, document_ids: set[str]) -> list[tuple[str, Figure]]:
+        """Рисунки неархивных документов из `document_ids`: (id документа, рисунок), без повтора."""
+        seen: set[str] = set()
+        found: list[tuple[str, Figure]] = []
+        for chunk in self._chunks:
+            if chunk.document_id in self._archived or chunk.document_id not in document_ids:
+                continue
+            for figure in chunk.figures:
+                if figure.id not in seen:
+                    seen.add(figure.id)
+                    found.append((chunk.document_id, figure))
+        return found
 
     def search_words(self, query: str, k: int, document_ids: set[str] | None = None) -> list[Hit]:
         if self._bm25 is None:

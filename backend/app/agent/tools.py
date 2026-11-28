@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.adapters.assembly import Adapters
 from app.adapters.vehicles import VehicleCard
-from app.agent.search import ManualSearch
+from app.agent.search import FigureRef, ManualSearch
 from app.config.ticket_template import TicketTemplate
 from app.db.history_import import RecordedCheck
 from app.rules.engine import ScenarioEngine
@@ -44,6 +44,8 @@ class ToolContext:
     # Решения движка по вызовам run_diagnostics этого обращения: код сценария остаётся у кода,
     # модель его не видит, а вердикт берёт отсюда
     decisions: list[ScenarioResult] = field(default_factory=list)
+    # Рисунки, которые show_figures нашёл в этом обращении: уходят механику под ответом
+    figures: list[FigureRef] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -137,7 +139,9 @@ def _error(message: str, hint: str) -> Observation:
 def build_registry(context: ToolContext) -> ToolRegistry:
     from app.agent.diagnostics import DIAGNOSTICS
     from app.agent.draft import ticket_draft_tool
-    from app.agent.manual_search import search_manual_tool
+    from app.agent.manual_search import SHOW_FIGURES, search_manual_tool
 
     search = search_manual_tool(context.search.documents(context.card.engine_model))
-    return ToolRegistry([DIAGNOSTICS, search, ticket_draft_tool(context.ticket_template)], context)
+    return ToolRegistry(
+        [DIAGNOSTICS, search, SHOW_FIGURES, ticket_draft_tool(context.ticket_template)], context
+    )

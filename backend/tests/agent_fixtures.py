@@ -8,7 +8,7 @@ import yaml
 from app.adapters.assembly import Adapters
 from app.adapters.parts import StubPartsSupplier
 from app.adapters.result import Failure, FailureScenario, Ok
-from app.agent.search import Passage, UnavailableSearch
+from app.agent.search import FigureRef, Passage, UnavailableSearch
 from app.agent.tools import ToolContext
 from app.config.limits import LimitsConfig
 from app.config.loader import CONFIG_DIR
@@ -86,8 +86,11 @@ class FakePost:
 class FakeSearch:
     available = True
 
-    def __init__(self, passages: list[Passage] | None = None) -> None:
+    def __init__(
+        self, passages: list[Passage] | None = None, figures: list[FigureRef] | None = None
+    ) -> None:
         self.passages = passages if passages is not None else [Passage("ЯМЗ-236М2", 12, "текст")]
+        self.found_figures = figures or []
         self.queries: list[tuple[str, str]] = []
         self.documents_asked: list[str | None] = []
 
@@ -98,6 +101,10 @@ class FakeSearch:
         self.queries.append((engine_model, query))
         self.documents_asked.append(document)
         return self.passages
+
+    def figures(self, engine_model: str, query: str, document: str | None = None):
+        self.queries.append((engine_model, query))
+        return self.found_figures
 
 
 def ok(**changes) -> Ok:

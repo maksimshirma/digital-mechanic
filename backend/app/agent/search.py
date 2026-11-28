@@ -11,6 +11,16 @@ class Passage:
     text: str
 
 
+@dataclass(frozen=True)
+class FigureRef:
+    """Рисунок руководства с подписью: id для ссылки `/api/figures/{id}`, документ, страница PDF."""
+
+    id: str
+    caption: str
+    document: str
+    page: int
+
+
 @runtime_checkable
 class ManualSearch(Protocol):
     """Поиск по руководствам двигателя ТС; реализация приходит из поиска по руководствам."""
@@ -26,6 +36,12 @@ class ManualSearch(Protocol):
         """Названия руководств двигателя, по которым идёт поиск."""
         ...
 
+    def figures(
+        self, engine_model: str, query: str, document: str | None = None
+    ) -> list[FigureRef]:
+        """Рисунки руководств двигателя, чья подпись подходит к запросу; лучшие первыми."""
+        ...
+
 
 class UnavailableSearch:
     """Поиск не подключён: инструмент отвечает «поиск недоступен», S20 не считается."""
@@ -36,4 +52,9 @@ class UnavailableSearch:
         return []
 
     def documents(self, engine_model: str) -> list[str]:
+        return []
+
+    def figures(
+        self, engine_model: str, query: str, document: str | None = None
+    ) -> list[FigureRef]:
         return []

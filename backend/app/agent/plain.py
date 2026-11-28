@@ -7,10 +7,15 @@ from app.config.plain_language import PlainLanguageConfig
 # Код сценария и код неисправности: механику не показываются
 SCENARIO_CODE = re.compile(r"\s*\(\s*S\d{2}\s*\)|\bS\d{2}\b")
 FAULT_CODE = re.compile(r"\bF(?:0[1-9]|1[0-4])\b")
+# Разметка Markdown: интерфейс показывает текст как есть, звёздочки и решётки механику мешают
+EMPHASIS = re.compile(r"\*\*|__|`")
+HEADING = re.compile(r"^[ \t]*#{1,6}[ \t]+", re.MULTILINE)
 
 
 def clean_codes(text: str, texts: dict[str, str]) -> str:
-    """Убирает коды из текста: `S..` вырезается, `F..` заменяется названием из справочника."""
+    """Убирает коды и разметку: `S..` вырезается, `F..` заменяется названием из справочника,
+    `**`, `__`, обратные кавычки и решётки заголовков снимаются."""
+    text = HEADING.sub("", EMPHASIS.sub("", text))
     text = SCENARIO_CODE.sub("", text)
     text = FAULT_CODE.sub(lambda m: texts.get(f"fault.{m.group(0)}", ""), text)
     text = re.sub(r"[ \t]{2,}", " ", text)
