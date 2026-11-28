@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         // Новая сборка подхватывается при следующем открытии без ручной очистки кэша
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'logo.svg', 'apple-touch-icon-180x180.png'],
+        includeAssets: ['favicon.ico', 'logo.png', 'logo-wide.png', 'apple-touch-icon-180x180.png'],
         manifest: {
           name: 'Цифровой механик',
           short_name: 'ЦМ',

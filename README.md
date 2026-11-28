@@ -82,7 +82,7 @@ npm install
 npm run dev
 ```
 
-Проверки: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check` в `backend/`; `npm test`, `npm run lint` в `frontend/`. Иконки PWA: замените `frontend/public/logo.svg` и выполните `npm run icons`.
+Проверки: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check` в `backend/`; `npm test`, `npm run lint` в `frontend/`. Иконки PWA: замените `frontend/public/logo.png` и выполните `npm run icons`.
 
 ## Настройки
 

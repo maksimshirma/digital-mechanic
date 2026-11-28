@@ -3,10 +3,10 @@ import DirectionsCarIcon from '@mui/icons-material/DirectionsCar'
 import FactCheckIcon from '@mui/icons-material/FactCheck'
 import MicIcon from '@mui/icons-material/Mic'
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera'
-import SchoolIcon from '@mui/icons-material/School'
 import { Box, Button, Dialog, Stack, Typography } from '@mui/material'
 import { useState, type ElementType } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Logo } from '../shell/Logo.tsx'
 
 type Props = { open: boolean; onClose: () => void }
 
@@ -36,7 +36,7 @@ export function OnboardingTour({ open, onClose }: Props) {
       <Dialog open={open} fullScreen aria-label={t('tour.title')}>
         <Stack sx={{ minHeight: '100dvh', p: 2 }} spacing={2}>
           <Stack spacing={3} sx={{ flex: 1, alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-            <Box component={SchoolIcon} aria-hidden sx={{ fontSize: 120, color: 'primary.main' }} />
+            <Logo sx={{ width: '100%', maxWidth: 320, height: 'auto' }} />
             <Typography variant="h4" component="h2">
               {t('tour.intro')}
             </Typography>
