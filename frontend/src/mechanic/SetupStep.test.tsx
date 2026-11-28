@@ -51,7 +51,7 @@ afterEach(() => {
 async function openSetup(vehicle = MAZ) {
   fireEvent.click(await screen.findByText(vehicle.vehicle_id))
   fireEvent.click(await screen.findByRole('button', { name: ru.card.start }))
-  await screen.findByRole('heading', { name: ru.steps.setup })
+  await screen.findByRole('heading', { name: ru.steps.stand })
 }
 
 async function takeStandPhoto() {
@@ -59,7 +59,7 @@ async function takeStandPhoto() {
   fireEvent.change(input, { target: { files: [new File(['x'], 'stand.jpg', { type: 'image/jpeg' })] } })
   await screen.findByRole('img', { name: ru.setup.standAlt })
   fireEvent.click(screen.getByRole('button', { name: ru.setup.confirmPhoto }))
-  await waitFor(() => expect(screen.queryByRole('button', { name: ru.setup.confirmPhoto })).toBeNull())
+  await screen.findByRole('heading', { name: ru.steps.setup })
 }
 
 // Таймер записи тикает раз в секунду, каждый тик — после рендера
@@ -81,13 +81,16 @@ function button(name: string) {
   return screen.getByRole('button', { name }) as HTMLButtonElement
 }
 
-test('without a stand photo recording is not available', async () => {
+test('the stand step only takes the photo: recording is on the next step', async () => {
   mockApi(routes(() => verdictReply('green')))
   render(<MechanicApp onLogout={() => {}} />)
   await openSetup()
 
-  expect(button(ru.setup.record).disabled).toBe(true)
-  expect(button(ru.setup.analyse).disabled).toBe(true)
+  expect(screen.getByText(ru.hint.standPlace)).toBeTruthy()
+  expect(screen.getByText(ru.setup.takePhoto)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: ru.setup.record })).toBeNull()
+  expect(screen.queryByRole('button', { name: ru.setup.analyse })).toBeNull()
+  expect(screen.queryByRole('button', { name: ru.setup.next })).toBeNull()
 })
 
 async function shoot() {
@@ -103,11 +106,12 @@ test('stand photo is previewed first and uploaded only after confirm', async () 
 
   await shoot()
   expect(calls(mock, 'POST', '/api/sessions/DS-000007/stand-photo')).toHaveLength(0)
-  expect(button(ru.setup.record).disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: ru.setup.next })).toBeNull()
   expect(button(ru.setup.retake)).toBeTruthy()
 
   fireEvent.click(button(ru.setup.confirmPhoto))
-  await waitFor(() => expect(button(ru.setup.record).disabled).toBe(false))
+  await screen.findByRole('heading', { name: ru.steps.setup })
+  expect(button(ru.setup.record).disabled).toBe(false)
   expect(calls(mock, 'POST', '/api/sessions/DS-000007/stand-photo')).toHaveLength(1)
 })
 
@@ -117,19 +121,21 @@ test('stand photo can be retaken before recording and locks once recording start
   await openSetup()
 
   await takeStandPhoto()
+  fireEvent.click(button(ru.shell.back))
+  await screen.findByRole('heading', { name: ru.steps.stand })
   expect(screen.getByText(ru.setup.retake)).toBeTruthy()
   await shoot()
   // Новое фото снова требует подтверждения
-  expect(button(ru.setup.record).disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: ru.setup.next })).toBeNull()
   fireEvent.click(button(ru.setup.confirmPhoto))
-  await waitFor(() => expect(button(ru.setup.record).disabled).toBe(false))
+  await screen.findByRole('heading', { name: ru.steps.setup })
   expect(calls(mock, 'POST', '/api/sessions/DS-000007/stand-photo')).toHaveLength(2)
 
-  fireEvent.click(button(ru.setup.record))
-  fireEvent.click(screen.getByRole('button', { name: ru.reminder.ready }))
+  await record()
+  fireEvent.click(button(ru.shell.back))
+  await screen.findByRole('heading', { name: ru.steps.stand })
   expect(screen.queryByText(ru.setup.retake)).toBeNull()
-  // Диалог ещё закрывается: ждём, пока основная часть снова станет доступной
-  expect(await screen.findByRole('status', { name: ru.setup.recording })).toBeTruthy()
+  expect(button(ru.setup.next)).toBeTruthy()
 })
 
 test('upload failure after confirm keeps the preview with a retry', async () => {
@@ -149,11 +155,11 @@ test('upload failure after confirm keeps the preview with a retry', async () => 
   fireEvent.click(button(ru.setup.confirmPhoto))
   const retry = await screen.findByRole('button', { name: ru.common.retry })
   expect(button(ru.setup.confirmPhoto)).toBeTruthy()
-  expect(button(ru.setup.record).disabled).toBe(true)
+  expect(screen.getByRole('heading', { name: ru.steps.stand })).toBeTruthy()
 
   fail = false
   fireEvent.click(retry)
-  await waitFor(() => expect(button(ru.setup.record).disabled).toBe(false))
+  await screen.findByRole('heading', { name: ru.steps.setup })
   expect(calls(mock, 'POST', '/api/sessions/DS-000007/stand-photo')).toHaveLength(2)
 })
 

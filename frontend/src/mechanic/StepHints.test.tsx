@@ -48,15 +48,23 @@ test('every step shows one hint and exactly one main button', async () => {
 
   fireEvent.click(screen.getByText(MAZ.vehicle_id))
   fireEvent.click(await screen.findByRole('button', { name: ru.card.start }))
-  await screen.findByRole('heading', { name: ru.steps.setup })
+  await screen.findByRole('heading', { name: ru.steps.stand })
   expectStep(ru.hint.setupNoPhoto, ru.setup.takePhoto)
+  expect(screen.getByText(ru.hint.standPlace)).toBeTruthy()
 
   await photo()
   expectStep(ru.hint.setupPreview, ru.setup.confirmPhoto)
 
   fireEvent.click(screen.getByRole('button', { name: ru.setup.confirmPhoto }))
-  await waitFor(() => expect(screen.getByRole('note').textContent).toBe(ru.hint.setupReady))
+  await screen.findByRole('heading', { name: ru.steps.setup })
   expectStep(ru.hint.setupReady, ru.setup.record)
+
+  // Назад к фото стенда: фото подтверждено, главная кнопка — «Далее»
+  fireEvent.click(screen.getByRole('button', { name: ru.shell.back }))
+  await screen.findByRole('heading', { name: ru.steps.stand })
+  expectStep(ru.hint.standDone, ru.setup.next)
+  fireEvent.click(screen.getByRole('button', { name: ru.setup.next }))
+  await screen.findByRole('heading', { name: ru.steps.setup })
 
   fireEvent.click(screen.getByRole('button', { name: ru.setup.record }))
   fireEvent.click(screen.getByRole('button', { name: ru.reminder.ready }))

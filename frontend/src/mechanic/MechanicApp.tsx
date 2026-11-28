@@ -20,6 +20,7 @@ import { MechanicProvider, useMechanic } from './MechanicContext.tsx'
 import { mechanicTheme } from './mechanicTheme.ts'
 import { EMPTY_SETUP, type Setup } from './setup.ts'
 import { SetupStep } from './SetupStep.tsx'
+import { StandStep } from './StandStep.tsx'
 import { StepBanner } from './StepBanner.tsx'
 import { VehicleStep } from './VehicleStep.tsx'
 
@@ -83,7 +84,7 @@ function SessionSteps({ step, go }: SessionProps) {
     return (
       <CardStep
         diagnosis={diagnosis}
-        onStart={() => go({ name: 'setup', diagnosis })}
+        onStart={() => go({ name: 'stand', diagnosis })}
         demoActions={
           demo.on && (
             <ResetProgressButton
@@ -95,6 +96,11 @@ function SessionSteps({ step, go }: SessionProps) {
           )
         }
       />
+    )
+  }
+  if (step.name === 'stand') {
+    return (
+      <StandStep diagnosis={diagnosis} setup={setup} onSetup={setSetup} onNext={() => go({ name: 'setup', diagnosis })} />
     )
   }
   if (step.name === 'setup') {

@@ -54,6 +54,16 @@ export function VerdictCard({ verdict, documentIds, speaker = null }: Props) {
         </CardContent>
       </Card>
       <ReadAloudButton speaker={speaker} text={verdictSpeech(verdict, t)} />
+      {code.kind === 'insufficient' && code.title && (
+        <Section title={t('verdict.fields.kind')}>
+          <Typography>{code.title}</Typography>
+        </Section>
+      )}
+      {code.kind === 'insufficient' && code.description && (
+        <Section title={t('verdict.fields.signs')}>
+          <Typography>{code.description}</Typography>
+        </Section>
+      )}
       {code.kind === 'insufficient' && (
         <Section title={t('verdict.fields.recommendation')}>
           <Typography>{t('verdict.defectRecommendation')}</Typography>

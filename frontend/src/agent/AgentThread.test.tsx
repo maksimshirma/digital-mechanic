@@ -115,6 +115,45 @@ test('insufficient shows the defect recommendation and limitations', async () =>
   expect(screen.getByText('Причину определить нельзя')).toBeTruthy()
 })
 
+test('insufficient with a fault named by ML shows its kind and observed signs', async () => {
+  const code = {
+    ...verdict('gray').code,
+    kind: 'insufficient' as const,
+    retry_record: false,
+    confidence: 48,
+    title: 'Форсунки',
+    description: 'Стук на холостом ходу',
+  }
+  mockApi(routes(() => verdictReply('gray', { code })))
+  render(<Harness />)
+
+  go()
+
+  await screen.findByRole('region', { name: ru.verdict.title })
+  expect(titles()).toEqual([
+    ru.verdict.fields.kind,
+    ru.verdict.fields.signs,
+    ru.verdict.fields.recommendation,
+    ru.verdict.fields.limitations,
+  ])
+  expect(screen.getByText('Форсунки')).toBeTruthy()
+  expect(screen.getByText('Стук на холостом ходу')).toBeTruthy()
+  expect(screen.getByText('Уверенность: 48%')).toBeTruthy()
+})
+
+test('figures of a chat answer are shown under it with caption and page', async () => {
+  const figure = { id: 'doc-1~p0023-7', caption: 'Рис. 8. Проверка натяжения ремня', document: 'ЯМЗ-236М2 РЭ', page: 23 }
+  mockApi(routes(() => sse(['text', { text: 'Рисунок ниже', figures: [figure] }], ['done', { steps: 2, limit_reached: false }])))
+  render(<Harness request={{ kind: 'chat', text: 'Покажи рис. 8' }} />)
+
+  go()
+
+  const image = await screen.findByRole('img', { name: figure.caption })
+  expect(image.getAttribute('src')).toBe('/api/figures/doc-1~p0023-7')
+  expect(screen.getByText('Рис. 8. Проверка натяжения ремня — ЯМЗ-236М2 РЭ, стр. 23')).toBeTruthy()
+  expect(image.closest('a')?.getAttribute('target')).toBe('_blank')
+})
+
 test('failed verdict has no fields at all', async () => {
   mockApi(routes(() => verdictReply('gray')))
   render(<Harness />)

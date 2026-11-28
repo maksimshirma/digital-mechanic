@@ -27,20 +27,20 @@ function DocumentRow({ document, onToggle, disabled }: { document: LibraryDocume
   ]
     .filter(Boolean)
     .join(' · ')
+  // Статус и кнопка в общем ряду с текстом: абсолютная secondaryAction наезжала на статус
   return (
-    <ListItem
-      secondaryAction={
+    <ListItem sx={{ gap: 1 }}>
+      <ListItemText primary={document.title} secondary={details} sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }} />
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
+        <Chip
+          size="small"
+          color={document.status === 'ready' ? 'success' : 'default'}
+          label={t(`chief.library.status.${document.status}`)}
+        />
         <Button size="small" disabled={disabled} onClick={onToggle}>
           {document.archived ? t('chief.library.restore') : t('chief.library.archive')}
         </Button>
-      }
-    >
-      <ListItemText primary={document.title} secondary={details} sx={{ pr: 12, overflowWrap: 'anywhere' }} />
-      <Chip
-        size="small"
-        color={document.status === 'ready' ? 'success' : 'default'}
-        label={t(`chief.library.status.${document.status}`)}
-      />
+      </Stack>
     </ListItem>
   )
 }
