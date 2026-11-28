@@ -1,0 +1,99 @@
+# Деплой: материалы задачи качаются по MATERIALS_URL при старте, в образы и в git не попадают.
+# Запуск: docker compose -f docker-compose.deploy.yml up -d --build
+# Ключи, коды и ссылка задаются в окружении сервиса или в .env (не в git).
+name: digital-mechanic
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 10
+
+x-mock: &mock
+  build:
+    context: .
+    dockerfile: docker/mock-deploy.Dockerfile
+  image: digital-mechanic-mock-deploy
+  volumes:
+    - materials:/materials:ro
+  depends_on:
+    materials:
+      condition: service_completed_successfully
+
+services:
+  materials:
+    build:
+      context: .
+      dockerfile: docker/materials.Dockerfile
+    environment:
+      MATERIALS_URL: ${MATERIALS_URL:?MATERIALS_URL не задан}
+      MATERIALS_DIR: /materials
+    volumes:
+      - materials:/materials
+    restart: "no"
+
+  mock-ml:
+    <<: *mock
+    command: ["uvicorn", "mock_ml.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+
+  mock-toir:
+    <<: *mock
+    command: ["uvicorn", "mock_toir.app:app", "--host", "0.0.0.0", "--port", "8002"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    environment:
+      MOCK_DIR: /materials
+      MOCK_ML_URL: http://mock-ml:8001
+      MOCK_TOIR_URL: http://mock-toir:8002
+      VEHICLES_PATH: /materials/data/vehicles.json
+      MANUALS_SOURCE_DIR: /materials/руководства
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?OPENROUTER_API_KEY не задан}
+      LLM_MODEL: ${LLM_MODEL:-anthropic/claude-haiku-4.5}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-google/gemini-2.5-flash}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-60}
+      DATABASE_URL: sqlite:///./data/digital-mechanic.db
+      ACCESS_CODE: ${ACCESS_CODE:?ACCESS_CODE не задан}
+      CHIEF_ACCESS_CODE: ${CHIEF_ACCESS_CODE:?CHIEF_ACCESS_CODE не задан}
+      SUBSCRIPTION_LIMIT_USD: ${SUBSCRIPTION_LIMIT_USD:-1.00}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      # Кеш модели эмбеддингов в томе: после пересоздания контейнера она не качается заново
+      HF_HOME: /app/data/hf
+    volumes:
+      - materials:/materials:ro
+      - ./config:/app/config:ro
+      - appdata:/app/data
+    depends_on:
+      mock-ml:
+        condition: service_healthy
+      mock-toir:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+
+  # Единственный публичный сервис: HTTPS на стороне облака, на сервис приходит порт 80
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      - "${PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  materials:
+  appdata:

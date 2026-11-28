@@ -3,6 +3,14 @@ docs/requirements.md
 
 # окружение и секреты
 .env
+.env.*
+!.env.example
+
+# материалы задачи: руководства (права правообладателей) и данные заглушек
+*.pdf
+neurodvs_hackathon_mock*/
+vehicles.json
+fault_types.json
 
 # Python
 .venv/
