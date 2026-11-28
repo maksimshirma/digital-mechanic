@@ -1,6 +1,6 @@
 # Деплой: материалы задачи качаются по MATERIALS_URL при старте, в образы и в git не попадают.
 # Запуск: docker compose -f docker-compose.deploy.yml up -d --build
-# Ключи, коды и ссылка задаются в окружении сервиса или в .env (не в git).
+# Домен для HTTPS — DOMAIN. Ключи, коды и ссылка задаются в окружении сервиса или в .env (не в git).
 name: digital-mechanic
 
 x-healthcheck: &healthcheck
@@ -82,18 +82,35 @@ services:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
 
-  # Единственный публичный сервис: HTTPS на стороне облака, на сервис приходит порт 80
   frontend:
     build:
       context: .
       dockerfile: docker/frontend.Dockerfile
-    ports:
-      - "${PORT:-80}:80"
+    # Наружу не публикуется: доступ через caddy
+    expose:
+      - "80"
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
 
+  # Единственный публичный сервис: порты 80 и 443, HTTPS-сертификат выпускается сам
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN не задан}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Сертификаты в томе: после пересоздания контейнера они не выпускаются заново
+      - caddy-data:/data
+    depends_on:
+      - frontend
+    restart: unless-stopped
+
 volumes:
   materials:
   appdata:
+  caddy-data:

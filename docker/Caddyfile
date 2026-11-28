@@ -1,0 +1,6 @@
+# HTTPS для стенда: Caddy сам выпускает и продлевает сертификат Let's Encrypt для DOMAIN.
+# X-Forwarded-For и X-Forwarded-Proto Caddy выставляет сам, чужие значения клиента отбрасывает.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy frontend:80
+}
