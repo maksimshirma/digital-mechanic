@@ -12,6 +12,7 @@ import {
 } from '@mui/material'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Logo } from './Logo.tsx'
 
 type Props = {
   title: string
@@ -50,6 +51,10 @@ export function AppShell({
               <ArrowBackIcon />
             </IconButton>
           )}
+          {/* Светлая подложка: на фирменном синем чёрная линия логотипа не видна */}
+          <Box sx={{ bgcolor: 'common.white', borderRadius: 1, px: 0.75, py: 0.5, flexShrink: 0 }}>
+            <Logo sx={{ width: 56, height: 'auto' }} />
+          </Box>
           <Typography variant="h6" component="h1" noWrap sx={{ flex: 1, minWidth: 0 }}>
             {title}
           </Typography>

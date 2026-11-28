@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Logo } from '../shell/Logo.tsx'
 import { login } from './auth.ts'
 
 type Props = { onLoggedIn: () => void }
@@ -37,6 +38,7 @@ export function LoginScreen({ onLoggedIn }: Props) {
   return (
     <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', px: 2 }}>
       <Paper component="form" onSubmit={submit} sx={{ p: 3, width: '100%', maxWidth: 400 }}>
+        <Logo sx={{ width: '100%', maxWidth: 280, height: 'auto', mx: 'auto', mb: 2 }} />
         <Typography variant="h5" component="h1" gutterBottom>
           {t('shell.title')}
         </Typography>
