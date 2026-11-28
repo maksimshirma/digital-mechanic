@@ -135,3 +135,39 @@ def test_document_in_the_current_version_is_not_reindexed(tmp_path):
 
     assert store.document_version(document_id) == PARSE_VERSION
     library.stop()
+
+
+def test_index_of_the_old_format_without_figure_files_loads_and_is_outdated(tmp_path):
+    store = NumpyBm25Store(tmp_path)
+    store.add_document([_chunk("a")], np.ones((1, 3), dtype=np.float32), version=PARSE_VERSION - 1)
+    (tmp_path / "figures.json").unlink()
+    (tmp_path / "figure_vectors.npy").unlink()
+
+    reloaded = NumpyBm25Store(tmp_path)
+
+    assert reloaded.has_document("a") and reloaded.figures({"a"}) == []
+    assert reloaded.document_version("a") != PARSE_VERSION  # старый индекс пересоберётся
+
+
+def test_figures_are_rebuilt_with_the_document(tmp_path):
+    from app.rag.types import Figure
+
+    store = NumpyBm25Store(tmp_path)
+    old = Figure(1, tmp_path / "old.png", "Рис. 1 Старый", "Рис. 1 Старый")
+    store.add_document(
+        [_chunk("a")],
+        np.ones((1, 3), dtype=np.float32),
+        figures=[old],
+        figure_vectors=np.ones((1, 3), dtype=np.float32),
+    )
+
+    store.remove_document("a")
+    new = Figure(2, tmp_path / "new.png", "Рис. 2 Новый", "Рис. 2 Новый")
+    store.add_document(
+        [_chunk("a")],
+        np.ones((1, 3), dtype=np.float32),
+        figures=[new],
+        figure_vectors=np.ones((1, 3), dtype=np.float32),
+    )
+
+    assert [f for _, f in store.figures({"a"})] == [new]

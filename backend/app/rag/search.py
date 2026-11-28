@@ -1,13 +1,14 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Protocol
 
 from app.agent.search import FigureRef, Passage
 from app.rag.embeddings import Embedder
-from app.rag.figures import match_figures
+from app.rag.figures import query_words, rank_numbered
 from app.rag.glossary import Glossary
 from app.rag.reranker import Reranker
 from app.rag.store import IndexStore
-from app.rag.types import Chunk
+from app.rag.types import Chunk, Figure
 
 CANDIDATES = 20  # сколько кандидатов даёт каждый из двух поисков
 RRF_K = 60  # константа RRF: чем больше, тем ровнее вклад мест в списке
@@ -22,6 +23,12 @@ class SearchSettings:
     threshold: float
     k: int = 5
     max_per_document: int = 3  # квота: от одного документа в выдаче без выбора документа
+    # Порог рисунков: описания короткие, и общий порог пропускал чужие запросы («колёсные диски»)
+    figure_threshold: float | None = None
+
+    @property
+    def for_figures(self) -> float:
+        return self.threshold if self.figure_threshold is None else self.figure_threshold
 
 
 class EngineDocuments(Protocol):
@@ -66,15 +73,51 @@ class HybridManualSearch:
         return titles
 
     def figures(
-        self, engine_model: str, query: str, document: str | None = None
+        self,
+        engine_model: str,
+        query: str,
+        document: str | None = None,
+        prefer_pages: Collection[tuple[str, int]] = (),
     ) -> list[FigureRef]:
+        """Рисунки по номеру из запроса или по смыслу описания; не больше `MAX_FIGURES`.
+
+        Номер «рис. 8» ищется в подписях: среди совпавших первыми идут рисунки со страниц, которые
+        агент уже нашёл поиском (`prefer_pages`: название документа, страница). Нет рисунка с этим
+        номером или номера нет — гибридный поиск по описаниям с порогом, как у фрагментов.
+        """
         titles = self._titles(engine_model, document)
         if not titles:
             return []
-        found = self._store.figures(set(titles))
-        owner = {figure.id: document_id for document_id, figure in found}
-        chosen = match_figures(query, [figure for _, figure in found], MAX_FIGURES)
-        return [FigureRef(f.id, f.caption or "", titles[owner[f.id]], f.page) for f in chosen]
+        records = self._store.figures(set(titles))
+        chosen = rank_numbered(query, records, prefer_pages, titles)[:MAX_FIGURES]
+        if not chosen:
+            chosen = self._figures_by_meaning(query, titles)
+        return [
+            FigureRef(f.id, f.caption or f.description, titles[owner], f.page)
+            for owner, f in chosen
+        ]
+
+    def _figures_by_meaning(self, query: str, titles: dict[str, str]) -> list[tuple[str, Figure]]:
+        words = " ".join(query_words(query))
+        if not words:
+            return []
+        ids = set(titles)
+        vector = self._embedder.embed_queries([words])[0]
+        by_vector = self._store.search_figure_vectors(vector, ALL_VECTORS, ids)
+        by_words = self._store.search_figure_words(self._glossary.expand(words), CANDIDATES, ids)
+        cosine = {hit.figure.id: hit.score for hit in by_vector}
+        scores: dict[str, float] = {}
+        found: dict[str, tuple[str, Figure]] = {}
+        for ranked in (by_vector[:CANDIDATES], by_words):
+            for place, hit in enumerate(ranked, start=1):
+                found[hit.figure.id] = (hit.document_id, hit.figure)
+                scores[hit.figure.id] = scores.get(hit.figure.id, 0.0) + 1 / (RRF_K + place)
+        passed = [
+            found[figure_id]
+            for figure_id in sorted(scores, key=lambda i: -scores[i])
+            if cosine.get(figure_id, -1.0) >= self._settings.for_figures
+        ]
+        return passed[:MAX_FIGURES]
 
     def search(self, engine_model: str, query: str, document: str | None = None) -> list[Passage]:
         titles = self._titles(engine_model, document)

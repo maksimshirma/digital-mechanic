@@ -9,7 +9,7 @@ import numpy as np
 from app.config.manuals import ManualEntry, ManualsConfig
 from app.config.paths import PROJECT_ROOT
 from app.rag.embeddings import Embedder
-from app.rag.parsing import PARSE_VERSION, parse_pdf
+from app.rag.parsing import PARSE_VERSION, parse_document
 from app.rag.store import IndexStore
 
 log = logging.getLogger(__name__)
@@ -51,6 +51,13 @@ def chunk_context(title: str, section: str) -> str:
     )
 
 
+def _embed(embedder: Embedder, texts: list[str]) -> np.ndarray:
+    vectors = []
+    for start in range(0, len(texts), EMBED_BATCH):
+        vectors.extend(embedder.embed_passages(texts[start : start + EMBED_BATCH]))
+    return np.vstack(vectors) if vectors else np.zeros((0, 0), dtype=np.float32)
+
+
 def index_pdf(
     path: Path,
     document_id: str,
@@ -65,22 +72,25 @@ def index_pdf(
     `title` — название документа: «<название>. <раздел>.» приписывается к тексту фрагмента для
     эмбеддинга и поиска по словам.
     """
-    chunks = [
-        replace(c, context=chunk_context(title, c.section))
-        for c in parse_pdf(path, document_id, engine_models, dirs.figures / document_id)
-    ]
+    parsed = parse_document(path, document_id, engine_models, dirs.figures / document_id)
+    chunks = [replace(c, context=chunk_context(title, c.section)) for c in parsed.chunks]
+    figures = [replace(f, context=chunk_context(title, f.section)) for f in parsed.figures]
     if not chunks:
         return 0
-    vectors = []
-    for start in range(0, len(chunks), EMBED_BATCH):
-        batch = [c.search_text for c in chunks[start : start + EMBED_BATCH]]
-        vectors.extend(embedder.embed_passages(batch))
+    vectors = _embed(embedder, [c.search_text for c in chunks])
+    figure_vectors = _embed(embedder, [f.search_text for f in figures])
     # Сначала разбор и эмбеддинги, потом замена: упавший разбор не стирает прежние фрагменты
     archived = store.is_archived(
         document_id
     )  # замена не должна возвращать архивный документ в поиск
     store.remove_document(document_id)
-    store.add_document(chunks, np.vstack(vectors), PARSE_VERSION)
+    store.add_document(
+        chunks,
+        vectors,
+        PARSE_VERSION,
+        figures,
+        figure_vectors if figures else None,
+    )
     if archived:
         store.set_archived(document_id, True)
     return len(chunks)

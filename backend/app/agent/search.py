@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -37,9 +38,17 @@ class ManualSearch(Protocol):
         ...
 
     def figures(
-        self, engine_model: str, query: str, document: str | None = None
+        self,
+        engine_model: str,
+        query: str,
+        document: str | None = None,
+        prefer_pages: Collection[tuple[str, int]] = (),
     ) -> list[FigureRef]:
-        """Рисунки руководств двигателя, чья подпись подходит к запросу; лучшие первыми."""
+        """Рисунки руководств двигателя по номеру или описанию; лучшие первыми.
+
+        `prefer_pages` — (название документа, страница) из результатов поиска агента: при
+        повторяющемся номере рисунка первыми идут рисунки с этих страниц.
+        """
         ...
 
 
@@ -55,6 +64,10 @@ class UnavailableSearch:
         return []
 
     def figures(
-        self, engine_model: str, query: str, document: str | None = None
+        self,
+        engine_model: str,
+        query: str,
+        document: str | None = None,
+        prefer_pages: Collection[tuple[str, int]] = (),
     ) -> list[FigureRef]:
         return []

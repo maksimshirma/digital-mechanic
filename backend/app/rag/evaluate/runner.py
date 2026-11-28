@@ -21,6 +21,7 @@ from app.rag.evaluate.dataset import (
     DEFAULT_DATASET,
     Dataset,
     Split,
+    Tag,
     load_dataset,
     manual_engines,
     validate_dataset,
@@ -29,7 +30,7 @@ from app.rag.evaluate.evaluator import AnswerEvaluator, LlmAnswerEvaluator, chec
 from app.rag.evaluate.glossary_coverage import coverage, render_coverage
 from app.rag.evaluate.index_check import check_index, render_index_check
 from app.rag.evaluate.report import SplitReport, render_report
-from app.rag.evaluate.retrieval import retrieval_metrics, run_retrieval
+from app.rag.evaluate.retrieval import retrieval_metrics, run_figures, run_retrieval
 from app.rag.glossary import Glossary
 from app.rag.reranker import CrossEncoderReranker
 from app.rag.search import HybridManualSearch, SearchSettings
@@ -61,6 +62,7 @@ class EvalParams:
     threshold: float
     k: int
     max_per_document: int = 3
+    figure_threshold: float | None = None
     glossary: Glossary | None = None
     reranker_model: str = ""
 
@@ -75,6 +77,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help="папка отчётов")
     parser.add_argument("--threshold", type=float, help="порог косинуса вместо config/rag.yaml")
     parser.add_argument("--top-k", type=int, help="число фрагментов вместо config/rag.yaml")
+    parser.add_argument(
+        "--figure-threshold", type=float, help="порог рисунков вместо config/rag.yaml"
+    )
     parser.add_argument(
         "--reranker", help="модель re-ranking вместо config/rag.yaml; пустая строка — выключить"
     )
@@ -119,10 +124,18 @@ def evaluate_retrieval(
     reports = []
     for name in split_names(split):
         questions = dataset.by_split(name)
-        retrieval = retrieval_metrics(run_retrieval(questions, search), documents, k)
+        # Вопросы «покажи рисунок» меряются поиском рисунков, а не ответом агента
+        figure_questions = [q for q in questions if Tag.FIGURE in q.tags]
+        text_questions = [q for q in questions if Tag.FIGURE not in q.tags]
+        retrieval = retrieval_metrics(
+            run_retrieval(text_questions, search),
+            documents,
+            k,
+            run_figures(figure_questions, search),
+        )
         answers = None
         if evaluator is not None:
-            answers = answer_metrics(evaluator.evaluate(questions), documents)
+            answers = answer_metrics(evaluator.evaluate(text_questions), documents)
         reports.append(SplitReport(name, len(questions), retrieval, answers))
     return reports
 
@@ -151,7 +164,9 @@ def build_search(
         store,
         embedder,
         ManifestDocuments(manuals),
-        SearchSettings(params.threshold, params.k, params.max_per_document),
+        SearchSettings(
+            params.threshold, params.k, params.max_per_document, params.figure_threshold
+        ),
         params.glossary,
         CrossEncoderReranker(params.reranker_model) if params.reranker_model else None,
     )
@@ -206,6 +221,9 @@ def run(
         threshold=rag.similarity_threshold if args.threshold is None else args.threshold,
         k=rag.top_k if args.top_k is None else args.top_k,
         max_per_document=rag.max_per_document,
+        figure_threshold=(
+            rag.figure_threshold if args.figure_threshold is None else args.figure_threshold
+        ),
         reranker_model=rag.reranker_model if args.reranker is None else args.reranker,
         glossary=Glossary(config.file("glossary.yaml", GlossaryConfig)),
     )

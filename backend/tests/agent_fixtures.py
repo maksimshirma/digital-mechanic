@@ -93,6 +93,7 @@ class FakeSearch:
         self.found_figures = figures or []
         self.queries: list[tuple[str, str]] = []
         self.documents_asked: list[str | None] = []
+        self.preferred_pages: list[frozenset] = []
 
     def documents(self, engine_model: str) -> list[str]:
         return ["ЯМЗ-236М2", "ЯМЗ-236М2 РК"]
@@ -102,8 +103,15 @@ class FakeSearch:
         self.documents_asked.append(document)
         return self.passages
 
-    def figures(self, engine_model: str, query: str, document: str | None = None):
+    def figures(
+        self,
+        engine_model: str,
+        query: str,
+        document: str | None = None,
+        prefer_pages=(),
+    ):
         self.queries.append((engine_model, query))
+        self.preferred_pages.append(frozenset(prefer_pages))
         return self.found_figures
 
 

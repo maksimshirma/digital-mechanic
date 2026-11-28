@@ -78,6 +78,7 @@ async def search_manual(context: ToolContext, args: SearchArgs) -> dict:
             "hint": "Сказать «данных недостаточно» и рекомендовать дефектовку; "
             "не отвечать по памяти и не ссылаться на другие руководства.",
         }
+    context.found_pages.update((p.document, p.page) for p in passages)
     return {
         "passages": [
             {
@@ -126,7 +127,22 @@ async def show_figures(context: ToolContext, args: FigureArgs) -> dict:
     _available(context)
     engine_model = context.card.engine_model
     document = _document(context, args.document)
-    found = context.search.figures(engine_model, args.query, document)
+    try:
+        # Эмбеддинг запроса считается на CPU: в потоке, чтобы не держать цикл событий
+        found = await asyncio.to_thread(
+            context.search.figures,
+            engine_model,
+            args.query,
+            document,
+            frozenset(context.found_pages),
+        )
+    except Exception:
+        logger.exception("поиск рисунков упал: %s, %s", engine_model, args.query)
+        raise ToolError(
+            "ошибка поиска рисунков, повтори",
+            "Повторить вызов один раз; если снова ошибка, сказать механику, что рисунки сейчас "
+            "недоступны. Это не значит, что такого рисунка в руководствах нет.",
+        ) from None
     if not found:
         return {
             "figures": [],

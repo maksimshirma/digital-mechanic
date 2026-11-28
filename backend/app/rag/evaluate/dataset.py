@@ -28,6 +28,7 @@ class Tag(StrEnum):
     TABLE = "table"  # ответ — строка таблицы
     DOCUMENT = "document"  # механик просит конкретное руководство
     ABBREVIATION = "abbreviation"  # в вопросе автомобильное сокращение
+    FIGURE = "figure"  # механик просит показать рисунок; эталон — страница рисунка
 
 
 class Split(StrEnum):
@@ -55,6 +56,8 @@ class Reference(BaseModel):
 # Вопросы с метками (`tags`) — дополнение к основному набору из 150 вопросов
 EXTRA_COUNTS = {Tag.TABLE: 30, Tag.DOCUMENT: 15}
 ABBREVIATION_RANGE = (5, 10)
+FIGURE_QUESTIONS = 20  # вопросов «покажи рисунок»: 0 (их ещё нет) или ровно столько
+FIGURE_PER_DOCUMENT = 4
 CONTROL_SHARE = 0.3
 
 
@@ -119,7 +122,7 @@ def validate_dataset(
         if count > 1:
             errors.append(f"{item}: id повторяется")
     questions = [q for q in all_questions if not q.tags]  # основной набор
-    errors += _extra_errors([q for q in all_questions if q.tags])
+    errors += _extra_errors([q for q in all_questions if q.tags], documents)
     if len(questions) != sum(COMPOSITION.values()):
         errors.append(f"вопросов {len(questions)}, нужно {sum(COMPOSITION.values())}")
     counts = Counter(q.type for q in questions)
@@ -139,8 +142,11 @@ def validate_dataset(
     return errors
 
 
-def _extra_errors(extras: list[Question]) -> list[str]:
-    """Вопросы с метками: число по меткам, доля контроля около 30%, только вопросы с ответом."""
+def _extra_errors(extras: list[Question], documents: Mapping[str, tuple[str, ...]]) -> list[str]:
+    """Вопросы с метками: число по меткам, доля контроля около 30%, только вопросы с ответом.
+
+    Вопросов «покажи рисунок» поровну на каждое руководство.
+    """
     if not extras:
         return []
     errors = [
@@ -158,6 +164,23 @@ def _extra_errors(extras: list[Question]) -> list[str]:
         control = sum(q.split == Split.CONTROL for q in tagged)
         if tagged and abs(control - round(CONTROL_SHARE * count)) > 1:
             errors.append(f"метка {tag.value}: в контроле {control} из {count}, нужно около 30%")
+    errors += _figure_errors([q for q in extras if Tag.FIGURE in q.tags], documents)
+    return errors
+
+
+def _figure_errors(figures: list[Question], documents: Mapping[str, tuple[str, ...]]) -> list[str]:
+    if not figures:
+        return []
+    errors = []
+    if len(figures) != FIGURE_QUESTIONS:
+        errors.append(f"метка figure: {len(figures)} вопросов, нужно {FIGURE_QUESTIONS}")
+    per_document = Counter(q.doc for q in figures)
+    for title in documents:
+        if per_document[title] != FIGURE_PER_DOCUMENT:
+            errors.append(
+                f"метка figure: «{title}» — {per_document[title]} вопросов, "
+                f"нужно {FIGURE_PER_DOCUMENT}"
+            )
     return errors
 
 

@@ -125,7 +125,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         embedder,
         library,
         SearchSettings(
-            rag_config.similarity_threshold, rag_config.top_k, rag_config.max_per_document
+            rag_config.similarity_threshold,
+            rag_config.top_k,
+            rag_config.max_per_document,
+            rag_config.figure_threshold,
         ),
         Glossary(config.file("glossary.yaml", GlossaryConfig)),
         CrossEncoderReranker(rag_config.reranker_model) if rag_config.reranker_model else None,

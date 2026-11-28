@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
-from app.agent.search import FigureRef, ManualSearch, UnavailableSearch
+from app.agent.search import FigureRef, ManualSearch, Passage, UnavailableSearch
 from app.agent.tools import build_registry
 from app.db.bootstrap import prepare_database
 from app.db.models import Check, Draft, Ticket
@@ -335,3 +335,44 @@ def test_tool_description_lists_the_manuals_of_the_vehicle_engine(factory):
         "Руководства двигателя этого ТС: ЯМЗ-236М2; ЯМЗ-236М2 РК."
         in (schemas["search_manual"]["description"])
     )
+
+
+def test_show_figures_prefers_pages_found_by_search_manual_in_this_turn(factory):
+    figure = FigureRef("doc~p0023-1", "Рис. 8. Проверка", "ЯМЗ-236М2", 23)
+    search = FakeSearch(
+        passages=[Passage("ЯМЗ-236М2", 12, "текст"), Passage("ЯМЗ-236М2 РК", 40, "текст")],
+        figures=[figure],
+    )
+    registry = build_registry(make_context(factory, search=search))
+
+    call(registry, "show_figures", {"query": "рис. 8"})
+    call(registry, "search_manual", {"query": "натяжение"})
+    call(registry, "show_figures", {"query": "рис. 8"})
+
+    assert search.preferred_pages == [
+        frozenset(),
+        frozenset({("ЯМЗ-236М2", 12), ("ЯМЗ-236М2 РК", 40)}),
+    ]
+
+
+def test_figure_search_failure_is_an_error_not_a_missing_figure(factory):
+    class Broken(FakeSearch):
+        def figures(self, *args, **kwargs):
+            raise RuntimeError("индекс рисунков повреждён")
+
+    registry = build_registry(make_context(factory, search=Broken()))
+
+    observation = call(registry, "show_figures", {"query": "рис. 8"})
+
+    data = parse(observation.text)
+    assert observation.is_error and data["error"] == "ошибка поиска рисунков, повтори"
+    assert "no_data" not in data
+
+
+def test_show_figures_names_a_figure_without_caption_by_its_description(factory):
+    figure = FigureRef("doc~p0032-1", "Снятие ремня. 4 Снять ролик", "ЯМЗ-536 РК", 32)
+    registry = build_registry(make_context(factory, search=FakeSearch(figures=[figure])))
+
+    data = parse(call(registry, "show_figures", {"query": "снятие ремня"}).text)
+
+    assert data["figures"][0]["caption"] == "Снятие ремня. 4 Снять ролик"
