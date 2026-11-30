@@ -15,6 +15,7 @@ dependencies = [
     "pyyaml>=6.0.4",
     "sentence-transformers>=6.3.0",
     "sqlalchemy>=2.0",
+    "torch>=2.15.0",
     "tzdata>=2026.6",
     "uvicorn[standard]>=0.54.0",
 ]
@@ -27,6 +28,15 @@ dev = [
 
 [tool.uv]
 package = false
+
+# torch прямая зависимость, чтобы источник применился. На Linux (Docker, VPS) GPU нет: CPU-сборка torch вместо CUDA-библиотек экономит около 5 ГБ образа
+[tool.uv.sources]
+torch = { index = "pytorch-cpu", marker = "sys_platform == 'linux'" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
